@@ -92,7 +92,14 @@ function render() {
   $('zoom').value=state.zoom || 1;$('calibration').value=state.calibration || 'off';$('clean')?.setAttribute('aria-pressed',!!state.clean);
   $('calibration-status').hidden=!calibrating;
   $('calibration-status').textContent=calibrating?'LED calibration · '+({gray:'Gray',detail:'PV Detail',fault:'Fixed Fault'}[state.calibration] || state.calibration):'';
-  if($('status'))$('status').textContent=`${payload.identity} · ${calibrating?'CALIBRATION':state.distance} · ${f.width} × ${f.height} source pixels · ${fault()?.id || 'Healthy'} · ${state.fit==='fit'?'FIT: whole image, letterboxing':'FILL: edges cropped'}${payload.limitation?' · '+payload.limitation:''}`;
+  if(document.body.classList.contains('public-view')){
+    const count=(payload.faults || []).length;
+    document.querySelector('[data-distance="CLOSE"]').disabled=count===0;
+    $('previous').disabled=$('next').disabled=count<2;
+    const view=calibrating?'LED calibration':state.distance==='CLOSE' && fault()?'Close-up':'Whole scene';
+    const target=state.distance==='CLOSE' && fault()?fault().id:`${count} simulated fault${count===1?'':'s'}`;
+    $('status').textContent=`${view} · ${target} · ${f.width} × ${f.height} source pixels`;
+  }else if($('status'))$('status').textContent=`${payload.identity} · ${calibrating?'CALIBRATION':state.distance} · ${f.width} × ${f.height} source pixels · ${fault()?.id || 'Healthy'} · ${state.fit==='fit'?'FIT: whole image, letterboxing':'FILL: edges cropped'}${payload.limitation?' · '+payload.limitation:''}`;
   geometry();
 }
 function send() { channel?.postMessage({type:'view',state}); if(popup && !popup.closed) popup.postMessage({type:'pv-view',state},'*'); }

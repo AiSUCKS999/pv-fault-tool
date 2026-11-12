@@ -27,7 +27,7 @@ for _section in _SECTION_FILES:
     _path = _TOOL_DIR / _section
     exec(compile(_path.read_text(encoding="utf-8-sig"), str(_path), "exec"), globals())
 
-PUBLIC_UI_REVISION = "simple-public-20261101-v1"
+PUBLIC_UI_REVISION = "public-polish-v1"
 
 
 def load_public_interface():
@@ -47,7 +47,6 @@ def load_public_interface():
 
 def public_main():
     st.set_page_config(page_title="PV Fault Tool", layout="wide")
-    ui_css()
     app_state_defaults()
     load_public_interface().render_public_app(globals())
 

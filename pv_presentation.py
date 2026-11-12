@@ -50,6 +50,19 @@ body.presentation #controls,body.presentation #status,body.presentation #calibra
         calibration_controls='<select id="fit" aria-label="Display scaling"><option value="fit">FIT</option><option value="fill">FILL</option></select><label>Zoom <input id="zoom" aria-label="Presentation zoom" type="range" min="1" max="3" step="0.05" value="1"></label>'
         html=html.replace('</select></details>', '</select>'+calibration_controls+'</details>',1)
         html=html.replace('PRESENT FULLSCREEN','FULLSCREEN')
+        html=html.replace('<body>', '<body class="public-view">')
+        html=html.replace('</style>', """
+.public-view #controls{padding:12px;background:#142d4b}
+.public-view #toolbar{gap:8px}
+.public-view button,.public-view select{background:#213f61;border-color:#647c97;border-radius:7px}
+.public-view #fullscreen{background:#eaf3ff;color:#142d4b;border-color:#eaf3ff;font-weight:700}
+.public-view button[aria-pressed=true]{background:#266393;border-color:#a6cff0}
+.public-view button:disabled{opacity:.55;cursor:default}
+.public-view button:focus-visible,.public-view select:focus-visible{outline:2px solid #b3d8ff;outline-offset:2px}
+.public-view #status{padding:8px 12px;background:#142d4b;color:#dae6f4}
+.public-view [data-bbox]{pointer-events:all}
+</style>""", 1)
+        html=html.replace('<div id="calibration-status"', '<div id="status" role="status"></div><div id="calibration-status"', 1)
     return html
 
 
@@ -63,10 +76,10 @@ def show_presentation(ns, payload, key="scene"):
     viewer=components.declare_component("pv_scene_display",path=str(Path(__file__).with_name("pv_presentation_component")))
     value=viewer(html=presentation_html(payload, channel="pv-display-" + key, simple=True),
         # Refresh already-open viewers too; acquisition/event signatures remain unchanged.
-        signature=payload["revision"]+":simple-controls-v3",key="scene_display_"+key,default=None)
+        signature=payload["revision"]+":public-polish-v1",key="scene_display_"+key,default=None)
     if isinstance(value,dict) and value.get("signature")==payload["revision"]:
         ns["st"].session_state["pv_scene_view_"+key]=value
         from pv_scene_log import SceneJournal
         SceneJournal(ns["st"].session_state).record_presentation(key,value)
 
-PUBLIC_UI_REVISION = "simple-public-20261101-v1"
+PUBLIC_UI_REVISION = "public-polish-v1"
