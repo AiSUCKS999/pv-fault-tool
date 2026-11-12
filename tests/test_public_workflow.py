@@ -34,7 +34,8 @@ def test_public_generated_and_real_native_exports():
             assert [f['id'] for f in SceneJournal(a.session_state.filtered_state).active(mode)['revisions'][-1]['faults']]==ids
         a.radio(key='public_section_'+mode).set_value('Export').run();check(a)
         downloads={b.label for b in a.get('download_button')}
-        assert downloads=={'DOWNLOAD IMAGES & METADATA','DOWNLOAD ANNOTATIONS','DOWNLOAD FAULT CSV'}
+        assert downloads=={'DOWNLOAD IMAGES & METADATA','DOWNLOAD ANNOTATIONS','DOWNLOAD FAULT CSV',
+                           'DOWNLOAD INSPECTION SUMMARY'}
         journal=SceneJournal(a.session_state.filtered_state)
         with zipfile.ZipFile(io.BytesIO(journal.bundle())) as z:
             assert z.testzip() is None

@@ -27,47 +27,97 @@ function toggleBoxes() {
   const show=!(state.boxes && !state.clean && !calibrationActive());
   normalView(()=>{state.boxes=show;if(show)state.clean=false;});
 }
-function geometry() {
-  const f = displayFrame(); if (!f) return;
-  const w = screen.clientWidth, h = screen.clientHeight;
-  const scale = Math[state.fit === 'fill' ? 'max' : 'min'](w/f.width, h/f.height) * (state.zoom || 1);
-  Object.assign(plane.style, {width:f.width*scale+'px',height:f.height*scale+'px',left:(w-f.width*scale)/2+'px',top:(h-f.height*scale)/2+'px'});
+function geometry(f) {
+  const width = screen.clientWidth, height = screen.clientHeight;
+  const scale = Math[state.fit === 'fill' ? 'max' : 'min'](width/f.width, height/f.height) * (state.zoom || 1);
+  const left = (width - f.width*scale)/2, top = (height - f.height*scale)/2;
+  Object.assign(plane.style, {width:f.width*scale+'px',height:f.height*scale+'px',left:left+'px',top:top+'px'});
+  return {width, height, scale, left, top};
 }
 function notice(message) {$('notice').textContent=message;$('notice').hidden=!message;}
-function drawBoxes(svg,f) {
-  // Geometry comes only from the acquisition's metadata, in native pixels.
-  const scale=Math[state.fit==='fill'?'max':'min'](screen.clientWidth/f.width,screen.clientHeight/f.height)*(state.zoom||1);
-  const font=14/scale, pad=5/scale, height=22/scale, placed=[];
-  const measure=document.createElement('canvas').getContext('2d');measure.font=`600 ${font}px system-ui`;
-  const clamp=(v,low,high)=>Math.max(low,Math.min(v,high));
-  const overlap=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
-  const element=(name,attributes)=>{const e=document.createElementNS(svg.namespaceURI,name);Object.entries(attributes).forEach(([k,v])=>e.setAttribute(k,v));return e;};
-  for(const box of [...(f.boxes||[])].sort((a,b)=>a.bbox[1]-b.bbox[1]||a.bbox[0]-b.bbox[0])) {
-    const [a,b,c,d]=box.bbox;
-    const x1=clamp(a,0,f.width),y1=clamp(b,0,f.height),x2=clamp(c,0,f.width),y2=clamp(d,0,f.height);
-    if(x2<=x1||y2<=y1)continue;
-    const name=box.name||box.class||'Fault';
-    const width=Math.min(f.width,measure.measureText(name).width+2*pad);
-    const candidates=[[x1,y1-height-pad],[x1,y2+pad],[x2-width,y1-height-pad],[x1+pad,y1+pad]];
-    for(let y=0;y+height<=f.height;y+=height+pad)candidates.push([x1,y],[x2-width,y]);
-    let best=null,bestScore=Infinity;
-    for(const [cx,cy] of candidates) {
-      const x=clamp(cx,0,Math.max(0,f.width-width)),y=clamp(cy,0,Math.max(0,f.height-height));
-      const r=[x,y,x+width,y+height];
-      const score=placed.reduce((n,p)=>n+overlap(r,p),0)*1e6+Math.abs(y-y1)+Math.abs(x-x1);
-      if(score<bestScore){best=r;bestScore=score;}
+const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
+const LABEL_HEIGHT = 24, LABEL_PAD = 6, LABEL_GAP = 4;
+const labelMeasure = document.createElement('canvas').getContext('2d');
+labelMeasure.font = '600 14px system-ui';
+
+function labelPosition(target, width, viewport, obstacles) {
+  const [x1,y1,x2,y2] = target;
+  const maxX = viewport.width - width - LABEL_GAP;
+  const maxY = viewport.height - LABEL_HEIGHT - LABEL_GAP;
+  if (maxX < LABEL_GAP || maxY < LABEL_GAP) return null;
+  const columns = [x1, x2-width, x1-width-LABEL_GAP, x2+LABEL_GAP, LABEL_GAP, maxX];
+  const rows = [y1-LABEL_HEIGHT-LABEL_GAP, y2+LABEL_GAP, y1, maxY];
+  for (let y=LABEL_GAP; y<maxY; y+=LABEL_HEIGHT+LABEL_GAP) rows.push(y);
+  let best = null, nearest = Infinity;
+  for (const column of columns) {
+    const x = clamp(column, LABEL_GAP, maxX);
+    for (const row of rows) {
+      const y = clamp(row, LABEL_GAP, maxY);
+      const distance = Math.hypot(x+width/2-(x1+x2)/2, y+LABEL_HEIGHT/2-(y1+y2)/2);
+      if (distance >= nearest) continue;
+      const right = x+width, bottom = y+LABEL_HEIGHT;
+      if (obstacles.some(([a,b,c,d]) =>
+        x < c+LABEL_GAP && right > a-LABEL_GAP && y < d+LABEL_GAP && bottom > b-LABEL_GAP)) continue;
+      best = [x,y,right,bottom];
+      nearest = distance;
     }
-    placed.push(best);
-    const [lx,ly,rx,by]=best;
-    const group=element('g',{'data-fault':box.id,'aria-label':name});
-    const title=element('title',{});title.textContent=`${name} · ${box.id}`;
-    const rect=element('rect',{'data-bbox':box.id,x:x1,y:y1,width:x2-x1,height:y2-y1,fill:'none',stroke:'#39e6cb','stroke-width':2,'vector-effect':'non-scaling-stroke'});
-    const line=element('line',{x1:clamp((lx+rx)/2,x1,x2),y1:clamp((ly+by)/2,y1,y2),x2:(lx+rx)/2,y2:(ly+by)/2,stroke:'#39e6cb','stroke-width':1,'vector-effect':'non-scaling-stroke'});
-    const label=element('g',{'data-label':box.id});
-    const background=element('rect',{x:lx,y:ly,width:rx-lx,height:by-ly,rx:3/scale,fill:'#07141f','fill-opacity':.94,stroke:'#39e6cb','stroke-width':1,'vector-effect':'non-scaling-stroke'});
-    const text=element('text',{x:lx+pad,y:ly+height*.70,'font-size':font});text.textContent=name;
-    label.append(background,text);group.append(title,rect,line,label);
-    group.onclick=()=>normalView(()=>{state.index=payload.faults.findIndex(x=>x.id===box.id);state.distance='CLOSE';});svg.append(group);
+  }
+  return best;
+}
+
+function drawBoxes(svg, frame, viewport) {
+  // Project native boxes into the visible screen. Labels may use letterbox space.
+  const {width,height,left,top,scale} = viewport;
+  if (!width || !height) return;
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  const targets = [...(frame.boxes || [])].sort((a,b)=>a.bbox[1]-b.bbox[1]||a.bbox[0]-b.bbox[0])
+    .map(box => {
+      const [x1,y1,x2,y2] = box.bbox;
+      return {box, rect:[clamp(left+x1*scale,0,width),clamp(top+y1*scale,0,height),
+                        clamp(left+x2*scale,0,width),clamp(top+y2*scale,0,height)]};
+    }).filter(({rect:[x1,y1,x2,y2]}) => x2>x1 && y2>y1);
+  const obstacles = targets.map(({rect}) => rect);
+  const element = (name, attributes={}) => {
+    const node = document.createElementNS(svg.namespaceURI, name);
+    for (const [key,value] of Object.entries(attributes)) node.setAttribute(key, value);
+    return node;
+  };
+  for (const {box,rect} of targets) {
+    const [x1,y1,x2,y2] = rect;
+    const name = box.name || box.class || 'Fault';
+    const description = `${name} · ${box.id}`;
+    const group = element('g', {'data-fault':box.id, 'aria-label':description});
+    const title = element('title'); title.textContent = description;
+    group.append(title, element('rect', {'data-bbox':box.id, x:x1, y:y1, width:x2-x1, height:y2-y1,
+      fill:'none', stroke:'#39e6cb', 'stroke-width':2}));
+
+    // Keep every hit target clear. Use the short ID when the full name cannot fit.
+    const fullWidth = Math.ceil(labelMeasure.measureText(name).width) + 2*LABEL_PAD;
+    const shortName = box.id.length > 18 ? box.id.slice(-18) : box.id;
+    let labelText = name;
+    let position = labelPosition(rect, fullWidth, viewport, obstacles);
+    if (!position) {
+      labelText = shortName;
+      const shortWidth = Math.ceil(labelMeasure.measureText(shortName).width) + 2*LABEL_PAD;
+      position = labelPosition(rect, shortWidth, viewport, obstacles);
+    }
+    if (position) {
+      obstacles.push(position);
+      const [x,y,right,bottom] = position;
+      const cx = (x+right)/2, cy = (y+bottom)/2;
+      const label = element('g', {'data-label':box.id});
+      const text = element('text', {x:x+LABEL_PAD, y:y+17}); text.textContent = labelText;
+      label.append(element('rect', {x,y,width:right-x,height:LABEL_HEIGHT,rx:4,
+        fill:'#07141f','fill-opacity':.94,stroke:'#39e6cb'}), text);
+      group.append(element('line', {x1:clamp(cx,x1,x2), y1:clamp(cy,y1,y2), x2:cx, y2:cy,
+        stroke:'#39e6cb'}), label);
+    }
+    group.onclick = () => {
+      const index = payload.faults.findIndex(fault => fault.id === box.id);
+      if (index >= 0 && payload.close[box.id]) normalView(()=>{state.index=index;state.distance='CLOSE';});
+    };
+    group.ondblclick = event => event.stopPropagation();
+    svg.append(group);
   }
 }
 function render() {
@@ -84,8 +134,9 @@ function render() {
   $('compare').style.display=mode==='compare' && !calibrating?'block':'none';
   $('compare').src=f.rgb;
   $('compare').style.clipPath=`inset(0 ${100-state.split}% 0 0)`;
-  const svg=$('labels'); svg.replaceChildren(); svg.setAttribute('viewBox',`0 0 ${f.width} ${f.height}`);
-  if(state.boxes && !state.clean && !calibrating) drawBoxes(svg,f);
+  const viewport = geometry(f);
+  const svg=$('labels'); svg.replaceChildren();
+  if(state.boxes && !state.clean && !calibrating) drawBoxes(svg,f,viewport);
   document.querySelectorAll('[data-mode]').forEach(e=>e.setAttribute('aria-pressed',!calibrating && e.dataset.mode===state.mode));
   document.querySelectorAll('[data-distance]').forEach(e=>e.setAttribute('aria-pressed',!calibrating && e.dataset.distance===state.distance));
   $('boxes').setAttribute('aria-pressed',state.boxes && !state.clean && !calibrating);$('boxes').disabled=false;$('fit').value=state.fit;
@@ -100,7 +151,6 @@ function render() {
     const target=state.distance==='CLOSE' && fault()?fault().id:`${count} simulated fault${count===1?'':'s'}`;
     $('status').textContent=`${view} · ${target} · ${f.width} × ${f.height} source pixels`;
   }else if($('status'))$('status').textContent=`${payload.identity} · ${calibrating?'CALIBRATION':state.distance} · ${f.width} × ${f.height} source pixels · ${fault()?.id || 'Healthy'} · ${state.fit==='fit'?'FIT: whole image, letterboxing':'FILL: edges cropped'}${payload.limitation?' · '+payload.limitation:''}`;
-  geometry();
 }
 function send() { channel?.postMessage({type:'view',state}); if(popup && !popup.closed) popup.postMessage({type:'pv-view',state},'*'); }
 let lastOperator='';

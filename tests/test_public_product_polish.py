@@ -3,10 +3,12 @@
 from pathlib import Path
 import sys
 
+from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from pv_inspection_summary import modality_note, module_crop
 
 
 def app():
@@ -24,7 +26,8 @@ def test_deep_link_and_navigation_restore_mode_specific_step():
     next(button for button in page.button if button.label == "Go to Scene Setup").click().run()
     assert page.title[0].value == "Scene Setup"
     assert len(page.selectbox(key="public_farm_Real").options) == 14
-    next(button for button in page.button if button.label == "Continue to Layout").click().run()
+    assert not any(button.label == "Continue to Layout" for button in page.button)
+    page.radio(key="public_section_Real Farm").set_value("Layout").run()
     assert page.title[0].value == "Layout"
     assert "photograph" in page.info[0].value
 
@@ -35,26 +38,32 @@ def test_deep_link_and_navigation_restore_mode_specific_step():
     assert not page.exception
 
 
-def test_fault_selection_error_is_actionable_without_creating_a_scene():
+def test_fault_selection_error_leaves_the_loaded_scene_intact():
     page = app()
     page.query_params["section"] = "Faults"
     page.run()
+    next(button for button in page.button if button.label == "Go to Scene Setup").click().run()
+    next(button for button in page.button if button.label == "LOAD FARM").click().run()
+    next(button for button in page.button if button.label == "Continue to Layout").click().run()
+    next(button for button in page.button if button.label == "Continue to Faults").click().run()
+    before = dict(page.session_state["pv_scene_journal_v1"]["active"])
     page.multiselect(key="public_fault_classes_Generated").set_value([])
     next(button for button in page.button if button.label == "GENERATE FAULTS").click().run()
 
     assert "Select at least one fault type" in page.error[0].value
     assert "set Faulted modules to 0" in page.error[0].value
-    assert not page.session_state["pv_scene_journal_v1"]["active"]
+    assert page.session_state["pv_scene_journal_v1"]["active"] == before
     assert not page.exception
 
 
-def test_generated_review_prepares_the_default_farm():
+def test_generated_review_requires_an_explicitly_loaded_farm():
     page = app()
     page.query_params["section"] = "Review"
     page.run()
     assert page.title[0].value == "Review"
-    assert "No simulated faults" in page.info[0].value
-    assert page.session_state["pv_scene_journal_v1"]["active"]["Generated"]
+    assert "Load a generated farm" in page.info[0].value
+    assert not page.session_state["pv_scene_journal_v1"]["active"]
+    assert [button.label for button in page.button] == ["Go to Scene Setup"]
     assert not page.exception
 
 
@@ -75,3 +84,15 @@ def test_operation_surfaces_allocation_failure_and_action():
     assert result.status[0].state == "error"
     assert "memory available" in result.error[0].value
     assert "Try fewer faults" in result.error[0].value
+
+
+def test_review_module_area_uses_identical_source_pixel_windows():
+    image = Image.new("RGB", (8, 16))
+    image.putdata([(i, i, i) for i in range(128)])
+    close = {"bounds": (10, 20, 18, 36), "original": image, "rgb": image.copy(), "thermal": image.copy()}
+    fault = {"module_bbox": (9.2, 24.9, 16.2, 30.1), "rgb_classification": "Thermal only"}
+    views = module_crop(close, fault)
+    expected = image.crop((0, 4, 7, 11))
+    assert all(view.size == expected.size and view.tobytes() == expected.tobytes() for view in views.values())
+    assert close["bounds"] == (10, 20, 18, 36) and close["original"].size == (8, 16)
+    assert "RGB images can look the same" in modality_note(fault)

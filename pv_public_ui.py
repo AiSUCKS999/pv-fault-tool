@@ -7,12 +7,13 @@ import io
 from pathlib import Path
 
 from pv_experiment_log import tag
+from pv_inspection_summary import DATA_NOTICE, EVIDENCE_VIEWS, THERMAL_NOTE, inspection_summary, modality_note, module_crop
 from pv_presentation import show_presentation
 from pv_scene_frames import acquire_scene, current_signature, presentation_payload
 from pv_scene_log import SceneJournal, json_bytes
 from pv_scene_ui import _capture, _error, _generate, _remove
 
-PUBLIC_UI_REVISION = "public-polish-v1"
+PUBLIC_UI_REVISION = "public-refinement-v2"
 SECTIONS = ["Scene Setup", "Layout", "Faults", "Presentation", "Review", "Export", "DATA COLLECTION"]
 GUIDANCE = [
     "Choose the farm or photograph to use as the base for this simulation.",
@@ -23,12 +24,6 @@ GUIDANCE = [
     "Save the images and records you need from this session.",
     "Prepare a planned case and record its scene and fault IDs in the collection log.",
 ]
-DATA_NOTICE = (
-    "Synthetic simulation data. Physical ground truth is unverified. In Real Farm, "
-    "the base image is a photograph and the added faults and thermal views are simulated."
-)
-
-
 def csv_bytes(rows, fields):
     out = io.StringIO(newline="")
     writer = csv.DictWriter(out, fieldnames=fields, extrasaction="ignore")
@@ -85,6 +80,12 @@ def scene_required(st, mode, message):
     st.button("Go to Scene Setup", on_click=go_to, args=(st, mode, "Scene Setup"), type="primary")
 
 
+def loaded_scene(st, mode):
+    if mode == "Real Farm" and st.session_state.get("real_farm_image") is None:
+        return None
+    return SceneJournal(st.session_state).active(mode)
+
+
 def source_setup(ns, mode):
     st = ns["st"]
     config = configuration(ns, mode)
@@ -136,9 +137,6 @@ def layout(ns, mode):
     st = ns["st"]
     config = configuration(ns, mode)
     if mode == "Real Farm":
-        if st.session_state.get("real_farm_image") is None:
-            scene_required(st, mode, "Load a photograph to see its panel layout.")
-            return
         state = st.session_state["real_farm_state"]
         st.metric("Prepared modules", len(state.get("modules", [])))
         st.caption("Panel positions come from the prepared photograph. Continue to Faults to choose simulated effects.")
@@ -160,9 +158,6 @@ def layout(ns, mode):
 
 def faults(ns, mode):
     st = ns["st"]
-    if mode == "Real Farm" and st.session_state.get("real_farm_image") is None:
-        scene_required(st, mode, "Load a photograph before generating faults.")
-        return
     controls, preview = st.columns([2, 3], gap="large")
     with controls:
         with st.form("public_faults_" + mode):
@@ -203,12 +198,9 @@ def faults(ns, mode):
 
 def frames_if_ready(ns, mode):
     st = ns["st"]
-    active = SceneJournal(st.session_state).active(mode)
-    if mode == "Real Farm" and st.session_state.get("real_farm_image") is None:
-        scene_required(st, mode, "Load a photograph to prepare the scene and its reference images.")
-        return None
+    active = loaded_scene(st, mode)
     signature = current_signature(ns, mode)
-    recorded_signature = active["revisions"][-1]["signature"] if active else None
+    recorded_signature = active["revisions"][-1]["signature"]
     cached = st.session_state.get("pv_scene_frames_" + mode)
     if cached and cached[0] == signature == recorded_signature:
         return cached[1]
@@ -253,25 +245,41 @@ def review(ns, mode, frames):
                                 key=f"public_review_{mode}_{frames['signature']}")
         fault = fault_by_id[selected]
         st.caption(f"Fault ID {selected} · Module {fault['module_id']} · Severity {fault['severity']} / 10")
-        crop = frames["close"][selected]
-        for column, modality, label in zip(st.columns(3), ("original", "rgb", "thermal"),
-                                          ("Original RGB", "Faulted RGB", "Simulated thermal")):
-            column.image(crop[modality], caption=label, width="stretch")
+        st.caption(modality_note(fault))
+        st.caption(THERMAL_NOTE)
+        close = frames["close"][selected]
+        view = st.radio("Image area", ["Module detail", "Full close-up"], horizontal=True, key="public_evidence_area")
+        detail = view == "Module detail"
+        images = module_crop(close, fault) if detail else close
+        if detail:
+            st.caption("Each image shows the same module area. The session ZIP contains the full close-ups.")
+        with st.container(key="public_module_detail" if detail else "public_full_close"):
+            for column, (modality, label) in zip(st.columns(3, gap="small"), EVIDENCE_VIEWS):
+                with column:
+                    st.markdown(f"**{label}**")
+                    st.image(images[modality], caption=label, width="stretch")
         with st.expander("Evidence filenames and checksums"):
-            bounds = ", ".join(map(str, crop["bounds"]))
-            st.caption(f"Crop bounds in source pixels (left, top, right, bottom) · {bounds}")
+            bounds = ", ".join(map(str, close["bounds"]))
+            st.caption(f"Full close-up bounds in source pixels (left, top, right, bottom) · {bounds}")
             st.caption(f"Source pixel SHA-256 · {frames['source']['source_pixel_sha256']}")
             refs = [ref for ref in revision["references"] if ref["stage"] == "CLOSE_" + tag(selected)]
-            labels = {"original": "Original RGB", "rgb": "Faulted RGB", "thermal": "Simulated thermal"}
+            labels = dict(EVIDENCE_VIEWS)
             for ref in refs:
                 st.markdown(f"**{labels.get(ref['modality'], ref['modality'])}**  \n"
                             f"`{ref['filename']}`  \nSHA-256 `{ref['sha256']}`")
 
 
-def export(ns, frames):
+def export(ns, mode, frames):
     st = ns["st"]
     journal = SceneJournal(st.session_state)
     st.warning(DATA_NOTICE)
+    with st.container(border=True):
+        st.markdown("#### Printable inspection summary")
+        st.caption("Open the downloaded HTML in your browser to print or save a PDF of the current scene and its faults.")
+        summary = inspection_summary(frames, journal.active(mode), source_label(ns, mode, frames["source"]),
+                                     ns["fault_display_name"])
+        st.download_button("DOWNLOAD INSPECTION SUMMARY", summary, file_name="pv_inspection_summary.html",
+                           mime="text/html", on_click="ignore")
     archive, tables = st.columns(2, gap="large")
     with archive, st.container(border=True):
         st.markdown("#### Session archive")
@@ -347,7 +355,7 @@ def collection(ns,mode):
 
 def show_scene_status(ns, mode):
     st = ns["st"]
-    active = SceneJournal(st.session_state).active(mode)
+    active = loaded_scene(st, mode)
     if active:
         revision = active["revisions"][-1]
         source = source_label(ns, mode, revision["source"])
@@ -406,6 +414,9 @@ def render_public_app(ns):
     try:
         if section == "Scene Setup":
             source_setup(ns, mode)
+        elif not loaded_scene(st, mode):
+            source = "a photograph" if mode == "Real Farm" else "a generated farm"
+            scene_required(st, mode, f"Load {source} in Scene Setup before using this step.")
         elif section == "Layout":
             layout(ns, mode)
         elif section == "Faults":
@@ -421,16 +432,21 @@ def render_public_app(ns):
                         saved = (frames["signature"], presentation_payload(ns, frames))
                         st.session_state["pv_scene_presentation_" + mode] = saved
                     st.caption("Use Far for the whole scene. Choose Close or select a fault box for a module close-up.")
+                    st.caption(THERMAL_NOTE)
                     show_presentation(ns, saved[1], key=mode)
                 elif section == "Review":
                     review(ns, mode, frames)
                 elif section == "Export":
-                    export(ns, frames)
+                    export(ns, mode, frames)
     except Exception as exc:
         message = operation_error(ns, exc)
         st.error(f"{message}\n\nReturn to Scene Setup to try a different source or adjust the scene.")
     with scene_status.container():
         show_scene_status(ns, mode)
+    if not loaded_scene(st, mode):
+        if section == "Scene Setup":
+            st.caption("Load the farm to continue to Layout.")
+        return
     st.divider()
     back, forward = st.columns(2)
     if index:

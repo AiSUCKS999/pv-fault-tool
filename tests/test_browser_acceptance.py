@@ -13,15 +13,39 @@ ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/"artifacts/experiment_recovery"
 
 
+def click_fault_target(page, target, expected_id):
+    """Use the actual pointer and verify the visible target owns the point."""
+    assert target.evaluate("""(el, id) => {
+        const {x, y, width, height} = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+        return hit?.closest('[data-fault]')?.getAttribute('data-fault') === id &&
+               (el === hit || el.contains(hit));
+    }""", expected_id)
+    rect = target.bounding_box()
+    page.mouse.click(rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2)
+
+
+def assert_overlay_layout(scope):
+    assert scope.locator("#labels").evaluate("""svg => {
+        const viewport = svg.getBoundingClientRect();
+        const rects = selector => [...svg.querySelectorAll(selector)].map(el => el.getBoundingClientRect());
+        const labels = rects('[data-label]'), boxes = rects('[data-bbox]');
+        const overlap = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        return labels.length > 0 && labels.every((label, i) =>
+            label.left >= viewport.left && label.right <= viewport.right &&
+            label.top >= viewport.top && label.bottom <= viewport.bottom &&
+            !boxes.some(box => overlap(label, box)) && !labels.slice(i + 1).some(other => overlap(label, other)));
+    }""")
+
+
 def test_scene_browser_boxes_and_same_fault_navigation():
-    # Fresh checkouts have no local evidence files. Reuse the existing bounded
-    # scenario tests to construct the two exact scenes, rather than fake assets.
-    if not all((OUT/(name+".html")).exists() for name in ("generated_6x6","real_05")):
-        import runpy
-        helpers=runpy.run_path(str(ROOT/"tests/test_scene_experiment.py"))
-        ns=helpers["ns"].__wrapped__()
-        helpers["test_generated_full_scene_and_recovery"](ns)
-        helpers["test_real_multiple_faults_same_geometry_and_photograph"](ns)
+    # Generate both real scenarios with the current viewer, even if an earlier
+    # checkout already left standalone HTML under artifacts/.
+    import runpy
+    helpers=runpy.run_path(str(ROOT/"tests/test_scene_experiment.py"))
+    ns=helpers["ns"].__wrapped__()
+    helpers["test_generated_full_scene_and_recovery"](ns)
+    helpers["test_real_multiple_faults_same_geometry_and_photograph"](ns)
     playwright=pytest.importorskip("playwright.sync_api")
     with playwright.sync_playwright() as p:
         browser=p.chromium.launch(channel="msedge",headless=True)
@@ -38,14 +62,32 @@ def test_scene_browser_boxes_and_same_fault_navigation():
                 assert page.locator("[data-fault]").count()==len(original_ids)
                 page.keyboard.press("t");page.screenshot(path=str(OUT/(name+"_browser_boxes_thermal.png")))
                 assert page.evaluate("payload.faults.map(f=>f.id)")==original_ids
+                assert_overlay_layout(page)
+                first = page.locator("[data-bbox]").first
+                expected = first.get_attribute("data-bbox")
+                # Keep the original unforced rectangle click that caught the regression.
                 page.locator("[data-fault] rect").first.click()
                 assert page.evaluate("state.distance")=="CLOSE"
                 selected=page.evaluate("fault().id")
-                assert selected in original_ids
+                assert selected == expected and selected in original_ids
                 page.screenshot(path=str(OUT/(name+"_browser_close.png")))
                 page.keyboard.press("ArrowRight")
                 assert page.evaluate("fault().id")!=selected
-                page.keyboard.press("f");page.keyboard.press("b")
+                page.keyboard.press("f")
+                edges = page.locator("[data-bbox]").evaluate_all("""rects => {
+                    const view = document.querySelector('#labels').getBoundingClientRect();
+                    return rects.map(el => {
+                        const r = el.getBoundingClientRect();
+                        return [el.dataset.bbox, Math.min(r.left-view.left, r.top-view.top, view.right-r.right, view.bottom-r.bottom)];
+                    }).sort((a, b) => a[1] - b[1]);
+                }""")
+                for attribute in ("data-bbox", "data-label"):
+                    for oid, _ in edges:
+                        click_fault_target(page, page.locator(f'[{attribute}="{oid}"]'), oid)
+                        assert page.evaluate("state.distance") == "CLOSE"
+                        assert page.evaluate("fault().id") == oid
+                        page.keyboard.press("f")
+                page.keyboard.press("b")
                 assert page.locator("[data-fault]").count()==0
                 assert page.evaluate("payload.faults.map(f=>f.id)")==original_ids
                 page.evaluate("document.exitFullscreen()")
@@ -70,10 +112,12 @@ def test_live_local_streamlit_no_typing_and_capture_bridge():
             with playwright.sync_playwright() as p:
                 browser=p.chromium.launch(channel="msedge",headless=True)
                 try:
-                    page=browser.new_page(viewport={"width":1920,"height":1080})
+                    page=browser.new_page(viewport={"width":1920,"height":1080},accept_downloads=True)
                     page.set_default_timeout(55000)
                     page.goto(f"http://localhost:{port}/?location=grass_open&custom_layout=1&row_count=6&panels_per_row=6&section=DATA%20COLLECTION")
                     page.get_by_role("button",name="GENERATE EXPERIMENT",exact=True).click()
+                    # The retained internal recording controls live in a collapsed details panel.
+                    page.get_by_text("Advanced Options · Recording", exact=True).click()
                     page.get_by_role("button",name="SAVE EXPERIMENT",exact=True).wait_for()
                     assert page.locator('[data-testid="stException"]').count()==0
                     page.screenshot(path=str(OUT/"generated_collection_ui.png"),full_page=True)
@@ -89,6 +133,10 @@ def test_live_local_streamlit_no_typing_and_capture_bridge():
                     page.get_by_role("button",name="CONFIRM FAR RECORDED",exact=True).click()
                     page.get_by_role("button",name="SAVE EXPERIMENT",exact=True).click()
                     page.get_by_role("button",name="NEXT EXPERIMENT",exact=True).wait_for()
+                    # The journal ZIP is built after the recording widgets. Wait
+                    # for that rerun to publish the current download URL.
+                    expect(page.get_by_test_id("stStatusWidget")).to_be_hidden(timeout=55000)
+                    expect(page.locator('[data-stale="true"]')).to_have_count(0,timeout=55000)
                     page.screenshot(path=str(OUT/"generated_collection_saved_ui.png"),full_page=True)
                     with page.expect_download() as download:
                         page.get_by_role("button",name="DOWNLOAD SESSION ZIP / BACKUP",exact=True).click()

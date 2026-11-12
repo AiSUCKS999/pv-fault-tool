@@ -166,13 +166,19 @@ def test_real_far_normal_fault_selection_preserves_id_across_distance(ns, fault)
 
 
 def test_generated_normal_far_fault_selection_without_duplicate_button():
-    app=AppTest.from_file(str(ROOT / 'tests/legacy_ui_fixture.py'),default_timeout=80)
+    # The normal app uses the public fault form. The old ROS picker only exists
+    # inside an installed local ROS workspace and was never required here.
+    app=AppTest.from_file(str(ROOT / 'app.py'),default_timeout=80)
     app.query_params.update(location="grass_open",custom_layout="1",row_count="2",panels_per_row="4",section="Faults")
     app.run()
-    app.selectbox(key="ros_prepare_class").set_value("CellCracking").run()
-    next(b for b in app.button if b.label=="PREPARE SELECTED ROS FAULTS (REPLACE CURRENT)").click().run()
+    next(b for b in app.button if b.label=="Go to Scene Setup").click().run()
+    next(b for b in app.button if b.label=="LOAD FARM").click().run()
+    app.radio(key="public_section_Generated").set_value("Faults").run()
+    app.multiselect(key="public_fault_classes_Generated").set_value(["CellCracking"])
+    next(b for b in app.button if b.label=="GENERATE FAULTS").click().run()
     assert not app.exception and not app.error
     assert not any("GENERATE VISIBLE FAR" in b.label for b in app.button)
+    assert not any("ROS" in b.label for b in app.button)
     scene=app.session_state["pv_scene_frames_Generated"][1]
     assert len(scene["faults"])==3
     assert {f["fault_type"] for f in scene["faults"]}=={"CellCracking"}
