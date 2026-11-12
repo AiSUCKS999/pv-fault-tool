@@ -58,13 +58,34 @@
   line-height: 1.5;
 }
 [data-testid="stImage"] img, iframe[title*="pv_scene_display"] { border-radius: .65rem; }
-.st-key-public_review_evidence [data-testid="stImage"] img {
-  width: 100%;
-  max-height: 23rem;
-  object-fit: contain;
-  background: #eaf0f7;
+.st-key-public_review_evidence [data-testid="stImage"] { max-width: 100% !important; min-width: 0; }
+.st-key-public_review_evidence [data-testid="stImage"] img { display: block; border-radius: .25rem; }
+.st-key-public_review_evidence [class*="st-key-public_pixel_fit_"] img {
+  width: auto !important;
+  height: auto !important;
+  max-width: 100%;
+  max-height: min(55vh, 30rem);
 }
-.st-key-public_full_close [data-testid="stImage"] img { height: clamp(18rem, 36vw, 32rem); max-height: 32rem; }
+.st-key-public_review_evidence [class*="st-key-public_pixel_native_"] [data-testid="stImage"],
+.st-key-public_review_evidence [class*="st-key-public_pixel_double_"] [data-testid="stImage"] {
+  width: 100% !important;
+  overflow: auto;
+  max-height: min(55vh, 30rem);
+}
+.st-key-public_review_evidence [class*="st-key-public_pixel_native_"] [data-testid="stElementContainer"]:has(> [data-testid="stImage"]),
+.st-key-public_review_evidence [class*="st-key-public_pixel_double_"] [data-testid="stElementContainer"]:has(> [data-testid="stImage"]) {
+  width: 100% !important;
+  min-width: 0;
+}
+.st-key-public_review_evidence [class*="st-key-public_pixel_native_"] img,
+.st-key-public_review_evidence [class*="st-key-public_pixel_double_"] img {
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  max-height: none;
+  image-rendering: pixelated;
+}
+.st-key-public_review_evidence [class*="st-key-public_pixel_double_"] img { zoom: 2; }
 .st-key-public_review_evidence [data-testid="stImageCaption"] { display: none; }
 .st-key-public_review_evidence code { overflow-wrap: anywhere; }
 .stButton button, .stFormSubmitButton button, .stDownloadButton button {
@@ -76,7 +97,9 @@
 }
 @media (max-width: 640px) {
   .st-key-public_module_detail [data-testid="stHorizontalBlock"],
-  .st-key-public_full_close [data-testid="stHorizontalBlock"] { flex-direction: column; }
+  .st-key-public_full_close [data-testid="stHorizontalBlock"],
+  .st-key-public_thermal_comparison [data-testid="stHorizontalBlock"] { flex-direction: column; }
   .st-key-public_module_detail [data-testid="stColumn"],
-  .st-key-public_full_close [data-testid="stColumn"] { width: 100% !important; }
+  .st-key-public_full_close [data-testid="stColumn"],
+  .st-key-public_thermal_comparison [data-testid="stColumn"] { width: 100% !important; }
 }

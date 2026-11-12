@@ -7,13 +7,16 @@ import io
 from pathlib import Path
 
 from pv_experiment_log import tag
-from pv_inspection_summary import DATA_NOTICE, EVIDENCE_VIEWS, THERMAL_NOTE, inspection_summary, modality_note, module_crop
+from pv_inspection_summary import (
+    DATA_NOTICE, EVIDENCE_VIEWS, THERMAL_NOTE, highlight_rgb_changes, inspection_summary, modality_note,
+    module_bounds, module_crop,
+)
 from pv_presentation import show_presentation
 from pv_scene_frames import acquire_scene, current_signature, presentation_payload
 from pv_scene_log import SceneJournal, json_bytes
 from pv_scene_ui import _capture, _error, _generate, _remove
 
-PUBLIC_UI_REVISION = "public-refinement-v2"
+PUBLIC_UI_REVISION = "public-acceptance-v3"
 SECTIONS = ["Scene Setup", "Layout", "Faults", "Presentation", "Review", "Export", "DATA COLLECTION"]
 GUIDANCE = [
     "Choose the farm or photograph to use as the base for this simulation.",
@@ -223,6 +226,17 @@ def source_label(ns, mode, source):
     return next((entry["label"] for entry in ns["real_farm_catalog_entries"]() if entry["id"] == identity), identity)
 
 
+def show_evidence_images(st, images, views, area_key, scale):
+    with st.container(key=area_key):
+        with st.container(key="public_pixel_" + scale + "_" + area_key):
+            for column, (modality, label) in zip(st.columns(len(views), gap="small"), views):
+                with column:
+                    image = images[modality]
+                    st.markdown(f"**{label}**")
+                    # An explicit source width bypasses Streamlit's default preview resize.
+                    st.image(image, caption=label, width=image.width, output_format="PNG")
+
+
 def review(ns, mode, frames):
     st = ns["st"]
     active = SceneJournal(st.session_state).active(mode)
@@ -251,13 +265,31 @@ def review(ns, mode, frames):
         view = st.radio("Image area", ["Module detail", "Full close-up"], horizontal=True, key="public_evidence_area")
         detail = view == "Module detail"
         images = module_crop(close, fault) if detail else close
-        if detail:
-            st.caption("Each image shows the same module area. The session ZIP contains the full close-ups.")
-        with st.container(key="public_module_detail" if detail else "public_full_close"):
-            for column, (modality, label) in zip(st.columns(3, gap="small"), EVIDENCE_VIEWS):
-                with column:
-                    st.markdown(f"**{label}**")
-                    st.image(images[modality], caption=label, width="stretch")
+        scale = st.radio("Image scale", ["Fit", "1:1 pixels", "2× pixels"], horizontal=True, key="public_image_scale")
+        scale_key = {"Fit": "fit", "1:1 pixels": "native", "2× pixels": "double"}[scale]
+        width, height = images["original"].size
+        scale_note = {
+            "fit": "Fit only shrinks images to fit the pane.",
+            "native": "1:1 uses one browser CSS pixel per source pixel. Browser zoom and display density affect physical size.",
+            "double": "2× enlarges the original pixels without adding detail.",
+        }[scale_key]
+        st.caption(f"{width} × {height} source pixels per view. {scale_note}")
+        if scale_key != "fit":
+            st.caption("Scroll within an image pane when the full image is larger than the pane.")
+        views = EVIDENCE_VIEWS
+        if st.toggle("Highlight RGB changes", key="public_rgb_changes"):
+            overlay, changed = highlight_rgb_changes(images["original"], images["rgb"])
+            images = {**images, "rgb": overlay}
+            views = (EVIDENCE_VIEWS[0], ("rgb", "RGB changed pixels"), EVIDENCE_VIEWS[2])
+            st.caption(f"{changed:,} RGB pixels changed in this area. Cyan marks exact RGB differences." if changed
+                       else "No RGB pixel values changed in this area.")
+        show_evidence_images(st, images, views, "public_module_detail" if detail else "public_full_close", scale_key)
+        if st.toggle("Compare matched Far thermal views", key="public_thermal_pair"):
+            bounds = module_bounds(close, fault) if detail else close["bounds"]
+            views = (("healthy_thermal", "Healthy Thermal (Far)"), ("thermal", "Faulted Thermal (Far)"))
+            thermal = {key: frames["far"][key].crop(bounds) for key, _ in views}
+            st.caption("These crops use the same coordinates in the healthy and faulted Far thermal images.")
+            show_evidence_images(st, thermal, views, "public_thermal_comparison", scale_key)
         with st.expander("Evidence filenames and checksums"):
             bounds = ", ".join(map(str, close["bounds"]))
             st.caption(f"Full close-up bounds in source pixels (left, top, right, bottom) · {bounds}")

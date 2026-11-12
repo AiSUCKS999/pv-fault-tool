@@ -8,7 +8,7 @@ from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from pv_inspection_summary import modality_note, module_crop
+from pv_inspection_summary import highlight_rgb_changes, modality_note, module_bounds, module_crop
 
 
 def app():
@@ -94,5 +94,19 @@ def test_review_module_area_uses_identical_source_pixel_windows():
     views = module_crop(close, fault)
     expected = image.crop((0, 4, 7, 11))
     assert all(view.size == expected.size and view.tobytes() == expected.tobytes() for view in views.values())
+    assert module_bounds(close, fault) == (10, 24, 17, 31)
     assert close["bounds"] == (10, 20, 18, 36) and close["original"].size == (8, 16)
     assert "RGB images can look the same" in modality_note(fault)
+
+
+def test_rgb_overlay_marks_only_nonzero_channel_differences():
+    original = Image.new("RGB", (3, 1), (10, 20, 30))
+    faulted = original.copy()
+    faulted.putpixel((1, 0), (10, 19, 30))
+    faulted.putpixel((2, 0), (10, 20, 31))
+    overlay, count = highlight_rgb_changes(original, faulted)
+    assert count == 2
+    assert [overlay.getpixel((x, 0)) for x in range(3)] == [(10, 20, 30), (0, 231, 255), (0, 231, 255)]
+    assert faulted.getpixel((1, 0)) == (10, 19, 30)
+    unchanged, count = highlight_rgb_changes(original, original)
+    assert count == 0 and unchanged.tobytes() == original.tobytes()

@@ -3,7 +3,7 @@ import base64
 import json
 from pathlib import Path
 
-PUBLIC_UI_REVISION = "public-refinement-v2"
+PUBLIC_UI_REVISION = "public-acceptance-v3"
 
 
 def presentation_html(payload, *, controller=True, channel="pv-presentation", simple=False):
