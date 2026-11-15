@@ -27,7 +27,7 @@ for _section in _SECTION_FILES:
     _path = _TOOL_DIR / _section
     exec(compile(_path.read_text(encoding="utf-8-sig"), str(_path), "exec"), globals())
 
-PUBLIC_UI_REVISION = "public-acceptance-v3"
+PUBLIC_UI_REVISION = "public-release-v4"
 
 
 def load_public_interface():

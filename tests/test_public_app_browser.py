@@ -19,6 +19,7 @@ from PIL import Image, ImageChops
 from playwright.sync_api import expect, sync_playwright
 import pytest
 
+from browser_runtime import browser_channel, launch_browser
 from test_browser_acceptance import assert_overlay_layout, click_fault_target
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,7 +49,7 @@ def public_browser():
             else:
                 raise AssertionError("Public app failed to start. See streamlit.log.")
             with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(channel="msedge", headless=True)
+                browser = launch_browser(playwright)
                 try:
                     yield browser, url
                 finally:
@@ -117,7 +118,7 @@ def verify_report(browser, summary, current, close_images, name, desktop):
         assert printed.startswith(b"%PDF")
         if desktop:
             (OUT / f"{name}-summary.html").write_text(summary, encoding="utf-8")
-            (OUT / f"{name}-edge-print.pdf").write_bytes(printed)
+            (OUT / f"{name}-{browser_channel()}-print.pdf").write_bytes(printed)
     finally:
         report.close()
 
@@ -221,7 +222,8 @@ def test_public_app_release(public_browser, mode, width):
         assert_overlay_layout(component)
         base.evaluate("image => image.decode()")
         screenshot(page, f"{name}-presentation")
-        click_fault_target(page, component.locator(f'[data-label="{ids[0]}"]'), ids[0])
+        label = component.locator(f'[data-label="{ids[0]}"] rect')
+        label.click()
         expect(component.locator("#status")).to_contain_text(ids[0])
         if width == 1440:
             component.get_by_role("button", name="FAR", exact=True).click()

@@ -7,6 +7,8 @@ from pv_scene_frames import acquire_scene, current_signature, presentation_paylo
 from pv_scene_generate import generate_scene, restore_simulator, simulator_snapshot
 from pv_scene_log import SceneJournal, json_bytes
 
+PUBLIC_REFERENCE_LIMIT = 192 * 1024 * 1024
+
 
 def _error(ns,action):
     try:action()
@@ -14,25 +16,34 @@ def _error(ns,action):
         ns["st"].session_state["pv_scene_error"]=str(exc)
 
 
-def _capture(ns,mode,request=None,new=False):
+def _capture(ns,mode,request=None,new=False,*,public=False):
     acquired=acquire_scene(ns,mode)
-    exp=SceneJournal(ns["st"].session_state).capture(ns,acquired,request,new=new)
-    ns["st"].session_state["pv_scene_presentation_"+mode]=(acquired["signature"],presentation_payload(ns,acquired))
+    state = ns["st"].session_state
+    exp=SceneJournal(state).capture(ns,acquired,request,new=new,
+                                    reference_limit=PUBLIC_REFERENCE_LIMIT if public else None)
+    key = "pv_scene_presentation_" + mode
+    if public:
+        state.pop(key, None)
+    else:
+        state[key] = (acquired["signature"], presentation_payload(ns, acquired))
     return exp
 
 
-def _generate(ns,mode,request):
+def _generate(ns,mode,request,*,public=False):
     def action():
         before=simulator_snapshot(ns)
         try:
             generate_scene(ns,mode,request)
-            _capture(ns,mode,request,new=True)
+            _capture(ns,mode,request,new=True,public=public)
         except Exception:
             restore_simulator(ns,before);raise
+        finally:
+            if public:
+                ns["st"].session_state.pop("pv_scene_previous_simulator", None)
     _error(ns,action)
 
 
-def _remove(ns,mode,clear=False):
+def _remove(ns,mode,clear=False,*,public=False):
     def action():
         before=simulator_snapshot(ns);st=ns["st"]
         if mode=="Generated":
@@ -43,9 +54,10 @@ def _remove(ns,mode,clear=False):
             state=st.session_state["real_farm_state"]
             if clear:state["camera_observations"]=[];state.pop("camera_random_batch",None)
             else:ns["real_farm_camera_remove_random"](state)
-        try:_capture(ns,mode)
+        try:_capture(ns,mode,public=public)
         except Exception:restore_simulator(ns,before);raise
-        st.session_state["pv_scene_previous_simulator"]=before
+        if not public:
+            st.session_state["pv_scene_previous_simulator"]=before
     _error(ns,action)
 
 

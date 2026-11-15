@@ -7,6 +7,7 @@ import uuid
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
+from browser_runtime import launch_browser
 
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from pv_presentation import presentation_html,image_data
@@ -22,7 +23,7 @@ def test_calibration_browser_and_clean_filming(tmp_path):
     before=deepcopy(payload)
     file=tmp_path/'led.html';file.write_text(presentation_html(payload),encoding='utf-8')
     with sync_playwright() as p:
-        browser=p.chromium.launch(channel='msedge',headless=True)
+        browser=launch_browser(p)
         try:
             page=browser.new_page(viewport={'width':1280,'height':800});page.goto(file.as_uri())
             page.locator('#boxes').click();assert page.locator('[data-fault]').count()==1

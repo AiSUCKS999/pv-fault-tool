@@ -5,6 +5,7 @@ import runpy
 import sys
 
 import pytest
+from browser_runtime import launch_browser
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
@@ -24,7 +25,7 @@ def test_native_generated_presentation_browser(tmp_path):
     html.write_text(presentation_html(payload),encoding="utf-8")
     evidence=[]
     with playwright.sync_playwright() as p:
-        browser=p.chromium.launch(channel="msedge",headless=True)
+        browser=launch_browser(p)
         try:
             page=browser.new_page(viewport={"width":1920,"height":1080})
             page.goto(html.as_uri())

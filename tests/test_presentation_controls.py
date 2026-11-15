@@ -2,6 +2,7 @@
 from pathlib import Path
 import sys,runpy,json
 from playwright.sync_api import sync_playwright
+from browser_runtime import launch_browser
 ROOT=Path(__file__).resolve().parents[1];sys.path[:0]=[str(ROOT),str(ROOT/'tests')]
 from pv_scene_frames import acquire_scene,presentation_payload
 from pv_presentation import presentation_html
@@ -19,7 +20,7 @@ def test_calibration_exit_all_normal_buttons_actual_pixels(tmp_path):
     payload=presentation_payload(ns,acquire_scene(ns,'Generated'))
     file=tmp_path/'presentation.html';file.write_text(presentation_html(payload),encoding='utf-8')
     with sync_playwright() as p:
-        browser=p.chromium.launch(channel='msedge',headless=True)
+        browser=launch_browser(p)
         try:
             page=browser.new_page(viewport={'width':1600,'height':1000});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
             page.goto(file.as_uri());report=exercise_normal_controls(page)

@@ -3,6 +3,7 @@ from pathlib import Path
 import sys,runpy,hashlib,json
 import numpy as np
 from playwright.sync_api import sync_playwright
+from browser_runtime import launch_browser
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from pv_scene_frames import acquire_scene,presentation_payload
 from pv_presentation import presentation_html
@@ -23,10 +24,10 @@ def test_multifault_clean_images_and_labeled_boxes(tmp_path):
     assert {b['name'] for b in payload['far']['boxes']}=={'Cell Cracking','Dust / Soiling','Surface Obstruction'}
     # The box is the actual module extent, never a location guessed from pixels.
     assert {b['id']:b['bbox'] for b in payload['far']['boxes']}=={f['id']:f['module_bbox'] for f in scene['faults']}
-    out=ROOT.parent/'outputs/presentation_ui';out.mkdir(exist_ok=True)
+    out=ROOT.parent/'outputs/presentation_ui';out.mkdir(parents=True,exist_ok=True)
     html=out/'multifault_presentation.html';html.write_text(presentation_html(payload),encoding='utf-8')
     with sync_playwright() as p:
-        browser=p.chromium.launch(channel='msedge',headless=True)
+        browser=launch_browser(p)
         try:
             page=browser.new_page(viewport={'width':1920,'height':1080});page.goto(html.as_uri());page.locator('#base').evaluate('e=>e.decode()')
             assert page.get_by_role('button',name='BOUNDING BOX',exact=True).is_visible()

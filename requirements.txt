@@ -1,7 +1,48 @@
-streamlit
-opencv-python
-numpy
-pillow
-pandas
-plotly
-scikit-image
+# CPython 3.12 release environment (Linux and Windows).
+# App and numerical runtime.
+streamlit==1.67.0
+opencv-python==5.0.0.93
+numpy==2.3.4
+pillow==13.0.0
+pandas==2.3.3
+plotly==6.4.0
+scikit-image==0.26.0
+scipy==1.16.3
+
+# Resolved runtime dependencies.
+altair==6.3.0
+anyio==4.16.0
+attrs==26.1.0
+certifi==2026.10.23
+charset-normalizer==3.5.2
+click==8.5.1
+colorama==0.4.6; platform_system == "Windows"
+h11==0.16.0
+idna==3.20
+imageio==2.38.1
+itsdangerous==2.2.0
+jinja2==3.1.6
+jsonschema-specifications==2025.9.1
+jsonschema==4.26.0
+lazy-loader==0.6
+markupsafe==3.0.4
+narwhals==2.28.0
+networkx==3.7
+packaging==26.3
+protobuf==7.36.2
+pyarrow==26.0.1
+pydeck==0.9.3
+python-dateutil==4.0.0
+python-multipart==0.0.33
+pytz==2026.6
+referencing==0.37.0
+requests==2.34.2
+rpds-py==2026.9.1
+starlette==1.10.0
+tifffile==2026.11.8
+typing_extensions==4.16.0
+tzdata==2026.6
+urllib3==2.8.0
+uvicorn==0.54.0
+watchdog==7.1.0
+websockets==17.4

@@ -1,10 +1,13 @@
 """Public workflow guidance and operation-state regressions."""
 
+from io import BytesIO
 from pathlib import Path
 import sys
+from zipfile import ZipFile
 
 from PIL import Image
 from streamlit.testing.v1 import AppTest
+from streamlit_testing import app_state
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -110,3 +113,30 @@ def test_rgb_overlay_marks_only_nonzero_channel_differences():
     assert faulted.getpixel((1, 0)) == (10, 19, 30)
     unchanged, count = highlight_rgb_changes(original, original)
     assert count == 0 and unchanged.tobytes() == original.tobytes()
+
+
+def test_public_capture_budget_keeps_existing_evidence_and_rolls_back_collection(monkeypatch):
+    import pv_scene_ui
+    from pv_scene_log import SceneJournal
+
+    page = app().run()
+    next(button for button in page.button if button.label == "LOAD FARM").click().run()
+    assert not page.exception and not page.error
+    journal = SceneJournal(app_state(page))
+    original = journal.active("Generated")
+    archive = journal.bundle()
+    monkeypatch.setattr(pv_scene_ui, "PUBLIC_REFERENCE_LIMIT", sum(map(len, journal.blobs.values())))
+    page.radio(key="public_section_Generated").set_value("DATA COLLECTION").run()
+    next(button for button in page.button if button.label == "PREPARE SCENARIO").click().run()
+
+    assert not page.exception
+    assert "Download the session ZIP" in page.error[0].value
+    after = SceneJournal(app_state(page))
+    assert after.active("Generated") == original
+    with ZipFile(BytesIO(archive)) as original_zip, ZipFile(BytesIO(after.bundle())) as retained_zip:
+        assert retained_zip.namelist() == original_zip.namelist()
+        assert all(retained_zip.read(name) == original_zip.read(name) for name in original_zip.namelist())
+    assert "public_collection_results" not in page.session_state
+    assert "pv_dc_before_preparation" not in page.session_state
+    assert "pv_dc_active_case" not in page.session_state
+    assert page.session_state["pv_scene_frames_Generated"][1]["signature"] == original["revisions"][-1]["signature"]

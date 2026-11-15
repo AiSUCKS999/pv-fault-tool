@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from streamlit_testing import image_captions
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from pv_data_collection import _load_cases
@@ -101,10 +103,10 @@ def test_cold_rgb_ui_has_natural_fault_view_without_generating_thermal(scene):
     assert app.session_state["real_farm_rgb_preview_cache"][2]["rendered"][0]["changed_pixels"] > 0
     app.radio(key="real_farm_camera_distance").set_value("Close View").run()
     assert not app.exception
-    assert any("Close View · simulated RGB surface appearance" in image.caption for group in app.get("imgs") for image in group.proto.imgs), [str(g.proto) for g in app.get("imgs")]
+    assert any("Close View · simulated RGB surface appearance" in caption for caption in image_captions(app)), image_captions(app)
     app.radio(key="real_farm_camera_display").set_value("Original RGB").run()
     assert not app.exception
-    assert any("Close View · original RGB photograph" in image.caption for group in app.get("imgs") for image in group.proto.imgs), [str(g.proto) for g in app.get("imgs")]
+    assert any("Close View · original RGB photograph" in caption for caption in image_captions(app)), image_captions(app)
 
 
 def test_thermal_acquisition_pixels_match_approved_main_after_rgb_ui_changes(scene):

@@ -8,6 +8,7 @@ import zipfile
 
 import pytest
 from streamlit.testing.v1 import AppTest
+from streamlit_testing import app_state
 
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from pv_scene_generate import generate_scene
@@ -67,19 +68,19 @@ def test_no_typing_generated_collection_and_current_review_export():
     app.selectbox(key="scene_setup_Generatedpreset").set_value("Sparse — 1–2").run()
     next(b for b in app.button if b.label=="GENERATE EXPERIMENT").click().run()
     assert not app.exception and not app.error
-    journal=SceneJournal(app.session_state.filtered_state)
+    journal=SceneJournal(app_state(app))
     exp=journal.active("Generated");eid=exp["experiment_id"]
     assert len(exp["revisions"][0]["faults"])==2
     next(b for b in app.button if b.label=="CONFIRM FAR RECORDED").click().run()
     assert not app.exception
-    exp=SceneJournal(app.session_state.filtered_state).active("Generated")
+    exp=SceneJournal(app_state(app)).active("Generated")
     assert any(e["action"]=="operator_confirmed_drone_capture" for e in exp["events"])
     next(b for b in app.button if b.label=="SAVE EXPERIMENT").click().run()
-    assert not app.exception and SceneJournal(app.session_state.filtered_state).active("Generated")["status"]=="Saved"
+    assert not app.exception and SceneJournal(app_state(app)).active("Generated")["status"]=="Saved"
     for section in ("Review","Export"):
         app.query_params["section"]=section;app.run()
         assert not app.exception
-        assert SceneJournal(app.session_state.filtered_state).active("Generated")["experiment_id"]==eid
+        assert SceneJournal(app_state(app)).active("Generated")["experiment_id"]==eid
         assert any(b.label=="DOWNLOAD SESSION ZIP / BACKUP" for b in app.get("download_button"))
     assert not app.text_input
 
@@ -99,7 +100,7 @@ def test_real_review_export_read_camera_collection():
     app.run();assert not app.exception
     next(b for b in app.button if b.label=="LOAD CURRENT SCENE").click().run()
     assert not app.exception and not app.error
-    exp=SceneJournal(app.session_state.filtered_state).active("Real Farm")
+    exp=SceneJournal(app_state(app)).active("Real Farm")
     assert {f["id"] for f in exp["revisions"][0]["faults"]}=={o["observation_id"] for o in state["camera_observations"]}
     app.radio(key="real_farm_section").set_value("Export").run()
     assert not app.exception and any(b.label=="DOWNLOAD SESSION ZIP / BACKUP" for b in app.get("download_button"))

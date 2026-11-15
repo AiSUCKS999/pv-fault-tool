@@ -1,0 +1,11 @@
+# CPython 3.12 validation environment.
+-r requirements.txt
+
+playwright==1.64.1
+pytest==9.0.1
+pytest-timeout==2.4.0
+greenlet==3.5.6
+iniconfig==2.3.1
+pluggy==1.7.0
+pyee==14.0.0
+pygments==2.21.0

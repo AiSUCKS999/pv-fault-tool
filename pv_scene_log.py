@@ -31,7 +31,7 @@ class SceneJournal:
     def active(self,mode):
         return self.data["experiments"].get(self.data["active"].get(mode))
 
-    def capture(self,ns,acquired,request=None,new=False):
+    def capture(self,ns,acquired,request=None,new=False,*,reference_limit=None):
         """Encode every image first. Failed encodes never become saved references."""
         mode=acquired["mode"];old=None if new else self.active(mode)
         if old and old["revisions"][-1]["signature"]==acquired["signature"]:return old
@@ -39,11 +39,25 @@ class SceneJournal:
         revision=len(old["revisions"])+1 if old else 1
         source=tag(acquired["source"]["identity"]);prefix=f"{eid}/{source}_r{revision:03}"
         blobs={};refs=[]
+        retained_bytes = sum(map(len, self.blobs.values())) if reference_limit is not None else 0
+
+        def encode(image):
+            nonlocal retained_bytes
+            png = ns["export_current_view_bytes"](image)
+            if reference_limit is not None:
+                retained_bytes += len(png)
+                if retained_bytes > reference_limit:
+                    raise ValueError(
+                        "This capture would exceed the session's evidence limit. Download the session ZIP "
+                        "from Export, then start a fresh session before capturing more scenes."
+                    )
+            return png
+
         for stage,frame in [("FAR",acquired["far"]),*[("CLOSE_"+tag(oid),f) for oid,f in acquired["close"].items()]]:
             for modality in ("original","rgb","thermal","healthy_thermal"):
                 if modality not in frame:continue
                 filename=f"{prefix}_{stage}_{modality}.png"
-                png=ns["export_current_view_bytes"](frame[modality])
+                png=encode(frame[modality])
                 with Image.open(io.BytesIO(png)) as decoded:
                     decoded.load()
                     if decoded.size!=frame[modality].size or decoded.convert("RGB").tobytes()!=frame[modality].convert("RGB").tobytes():
@@ -52,7 +66,7 @@ class SceneJournal:
                 refs.append({"filename":filename,"sha256":hashlib.sha256(png).hexdigest(),"stage":stage,
                     "modality":modality,"size":list(frame[modality].size),"crop_bounds":frame["bounds"],
                     "annotations":False,"encoded_verified":True,"download_saved_confirmed":False})
-        maskname=prefix+"_PV_mask.png";blobs[maskname]=ns["export_current_view_bytes"](acquired["mask"])
+        maskname=prefix+"_PV_mask.png";blobs[maskname]=encode(acquired["mask"])
         refs.append({"filename":maskname,"sha256":hashlib.sha256(blobs[maskname]).hexdigest(),"stage":"FAR","modality":"mask",
                      "encoded_verified":True,"download_saved_confirmed":False})
         snapshot=simulator_snapshot(ns)

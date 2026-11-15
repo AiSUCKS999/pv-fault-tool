@@ -8,6 +8,7 @@ import time
 import urllib.request
 
 import pytest
+from browser_runtime import launch_browser
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/"artifacts/experiment_recovery"
@@ -48,7 +49,7 @@ def test_scene_browser_boxes_and_same_fault_navigation():
     helpers["test_real_multiple_faults_same_geometry_and_photograph"](ns)
     playwright=pytest.importorskip("playwright.sync_api")
     with playwright.sync_playwright() as p:
-        browser=p.chromium.launch(channel="msedge",headless=True)
+        browser=launch_browser(p)
         try:
             page=browser.new_page(viewport={"width":1920,"height":1080})
             for name in ("generated_6x6","real_05"):
@@ -100,7 +101,7 @@ def test_live_local_streamlit_no_typing_and_capture_bridge():
     with socket.socket() as s:s.bind(("127.0.0.1",0));port=s.getsockname()[1]
     # Child server exists only inside this foreground, bounded test. Always reap.
     with (OUT/"browser_server.log").open("w",encoding="utf-8") as log:
-        process=subprocess.Popen([sys.executable,"-m","streamlit","run","tests/legacy_ui_fixture.py","--server.headless=true",
+        process=subprocess.Popen([sys.executable,"-m","streamlit","run","tests/legacy_ui_fixture.py","--server.headless=true","--server.address=127.0.0.1",
             f"--server.port={port}","--browser.gatherUsageStats=false"],cwd=ROOT,stdout=log,stderr=log)
         try:
             deadline=time.monotonic()+25
@@ -110,7 +111,7 @@ def test_live_local_streamlit_no_typing_and_capture_bridge():
                 except OSError:time.sleep(.2)
             else:raise AssertionError("Bounded test server did not start")
             with playwright.sync_playwright() as p:
-                browser=p.chromium.launch(channel="msedge",headless=True)
+                browser=launch_browser(p)
                 try:
                     page=browser.new_page(viewport={"width":1920,"height":1080},accept_downloads=True)
                     page.set_default_timeout(55000)

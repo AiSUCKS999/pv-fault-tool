@@ -1,5 +1,4 @@
 from copy import deepcopy
-import ctypes
 import hashlib
 import io
 import json
@@ -13,6 +12,8 @@ import zipfile
 import cv2
 import numpy as np
 import pytest
+
+from browser_runtime import launch_browser
 
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 
@@ -88,7 +89,7 @@ def test_native_image14_stress():
     (out/'image14_stress.html').write_text(presentation_html(presentation_payload(ns,scene)),encoding='utf-8')
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        browser=p.chromium.launch(channel='msedge',headless=True)
+        browser=launch_browser(p)
         try:
             page=browser.new_page(viewport={'width':1920,'height':1080})
             page.goto((out/'image14_stress.html').as_uri());page.locator('#base').evaluate('e=>e.decode()')
@@ -101,15 +102,15 @@ def test_native_image14_stress():
             page.screenshot(path=str(out/'image14_stress_annotated.png'))
             page.keyboard.press('b');assert page.locator('[data-fault]').count()==0
         finally:browser.close()
-    class Memory(ctypes.Structure):
-        _fields_=[('cb',ctypes.c_ulong),('PageFaultCount',ctypes.c_ulong)]+[(n,ctypes.c_size_t) for n in ['PeakWorkingSetSize','WorkingSetSize','QuotaPeakPagedPoolUsage','QuotaPagedPoolUsage','QuotaPeakNonPagedPoolUsage','QuotaNonPagedPoolUsage','PagefileUsage','PeakPagefileUsage']]
-    mem=Memory();mem.cb=ctypes.sizeof(mem)
-    handle=ctypes.windll.kernel32.GetCurrentProcess
-    handle.restype=ctypes.c_void_p
-    ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.c_void_p(handle()),ctypes.byref(mem),mem.cb)
+    from pv_memory import memory_snapshot
+    memory = memory_snapshot()
+    peak_bytes = memory['peak_rss'] if os.name == 'nt' else memory['peak_rss_platform_units']
+    if sys.platform.startswith('linux'):
+        peak_bytes *= 1024
     report={'source_size':scene['source']['size'],'faults':12,'native_acquisition_seconds':acquire_seconds,
         'cached_acquisition_20_calls_seconds':switch_seconds,'zip_bytes':len(raw),
-        'peak_working_set_MiB':mem.PeakWorkingSetSize/1048576,'total_seconds':time.perf_counter()-start,
+        'peak_working_set_MiB':peak_bytes/1048576,'total_seconds':time.perf_counter()-start,
+        'platform':sys.platform,
         'browser_switches':60,'profile':profile,'physical_display_verified':False}
     (out/'image14_stress.json').write_text(json.dumps(report,indent=2));print(report)
 

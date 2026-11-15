@@ -1,11 +1,12 @@
 """Presentation code updates refresh without changing scene IDs or ordinary state."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from browser_runtime import launch_browser
 
 def test_component_refreshes_changed_html_only():
     html=(Path(__file__).resolve().parents[1]/'pv_presentation_component/index.html').read_text(encoding='utf-8')
     with sync_playwright() as p:
-        browser=p.chromium.launch(channel='msedge',headless=True)
+        browser=launch_browser(p)
         try:
             page=browser.new_page();page.set_content(html)
             first='<button id="version">A</button><script>let clicks=0;document.getElementById("version").onclick=()=>clicks++;</script>'

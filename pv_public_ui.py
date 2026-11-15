@@ -16,7 +16,7 @@ from pv_scene_frames import acquire_scene, current_signature, presentation_paylo
 from pv_scene_log import SceneJournal, json_bytes
 from pv_scene_ui import _capture, _error, _generate, _remove
 
-PUBLIC_UI_REVISION = "public-acceptance-v3"
+PUBLIC_UI_REVISION = "public-release-v4"
 SECTIONS = ["Scene Setup", "Layout", "Faults", "Presentation", "Review", "Export", "DATA COLLECTION"]
 GUIDANCE = [
     "Choose the farm or photograph to use as the base for this simulation.",
@@ -117,7 +117,7 @@ def source_setup(ns, mode):
         if submitted:
             req = request(ns, mode)
             req["source" if photo else "scene"] = choice
-            run_operation(ns, lambda: _generate(ns, mode, req),
+            run_operation(ns, lambda: _generate(ns, mode, req, public=True),
                           pending="Preparing Real Farm photograph…" if photo else "Preparing farm preview…",
                           complete="Farm loaded", failed="Farm could not be loaded",
                           next_action="Choose a different photograph and try again." if photo else
@@ -154,7 +154,7 @@ def layout(ns, mode):
         submitted = st.form_submit_button("APPLY LAYOUT", type="primary")
     if submitted:
         req = {**request(ns, mode), "rows": rows, "columns": columns}
-        run_operation(ns, lambda: _generate(ns, mode, req), pending="Preparing the new layout…",
+        run_operation(ns, lambda: _generate(ns, mode, req, public=True), pending="Preparing the new layout…",
                       complete="Layout applied", failed="Layout could not be applied",
                       next_action="Try a different combination of rows and arrays.")
 
@@ -176,7 +176,7 @@ def faults(ns, mode):
             if count and not classes:
                 st.error("Select at least one fault type, or set Faulted modules to 0 for a healthy scene.")
             else:
-                run_operation(ns, lambda: _generate(ns, mode, request(ns, mode, count, classes, severity)),
+                run_operation(ns, lambda: _generate(ns, mode, request(ns, mode, count, classes, severity), public=True),
                               pending="Rendering Real Farm fault images…" if mode == "Real Farm" else "Rendering fault images…",
                               complete="Fault preview ready" if count else "Healthy preview ready",
                               failed="Fault generation could not finish",
@@ -185,7 +185,7 @@ def faults(ns, mode):
                               next_action="Try fewer faulted modules or return to Scene Setup to choose another source.")
         active = SceneJournal(st.session_state).active(mode)
         if active and active["revisions"][-1]["faults"] and st.button("CLEAR FAULTS"):
-            run_operation(ns, lambda: _remove(ns, mode, True), pending="Updating the healthy reference…",
+            run_operation(ns, lambda: _remove(ns, mode, True, public=True), pending="Updating the healthy reference…",
                           complete="Faults cleared", failed="Faults could not be cleared",
                           next_action="Try again or load a source in Scene Setup.")
     with preview:
@@ -211,7 +211,7 @@ def frames_if_ready(ns, mode):
     def refresh():
         frames = acquire_scene(ns, mode)
         if recorded_signature != frames["signature"]:
-            _capture(ns, mode)
+            _capture(ns, mode, public=True)
         return frames
 
     return run_operation(ns, refresh, pending="Preparing the scene references…", complete="Scene references ready",
@@ -343,9 +343,28 @@ def prepare_case(ns,mode,case,options):
         if mode=='Real Farm' and case['Scenario stage']!='Healthy':
             required=2 if case['FAR observable code']=='Multiple SingleHotSpot observations' else 1
             if len(options.get('modules',[]))<required:raise ValueError(f'Select at least {required} target module(s) for this case.')
-        from pv_data_collection_prepare import prepare_generated,prepare_real
-        result=(prepare_generated if mode=='Generated' else prepare_real)(ns,case,options)
-        exp=_capture(ns,mode,new=True);exp['case_id']=case['Case ID'];exp['planned_case']=deepcopy(case);exp['preparation']=result
+        from pv_data_collection_prepare import prepare_generated, prepare_real, restore
+        st = ns["st"]
+        state = st.session_state
+        undo_keys = ("pv_dc_original_simulator", "pv_dc_before_preparation")
+        saved = {key: state[key] for key in (*undo_keys, "pv_dc_active_case") if key in state}
+        result = (prepare_generated if mode == "Generated" else prepare_real)(ns, case, options)
+        try:
+            exp = _capture(ns, mode, new=True, public=True)
+        except Exception:
+            previous = state["pv_dc_before_preparation"]
+            st.query_params.clear()
+            restore(ns, previous)
+            state.pop("pv_dc_active_case", None)
+            if "pv_dc_active_case" in saved:
+                state["pv_dc_active_case"] = saved["pv_dc_active_case"]
+            raise
+        finally:
+            for key in undo_keys:
+                state.pop(key, None)
+                if key in saved:
+                    state[key] = saved[key]
+        exp['case_id']=case['Case ID'];exp['planned_case']=deepcopy(case);exp['preparation']=result
         rows=ns['st'].session_state.setdefault('public_collection_results',[])
         rows.append({'Case ID':case['Case ID'],'Mode':mode,'Result':result['status'],'Source':exp['revisions'][-1]['source']['identity'],
             'Fault IDs':','.join(f['id'] for f in exp['revisions'][-1]['faults']),'Experiment ID':exp['experiment_id']})
@@ -422,6 +441,10 @@ def render_public_app(ns):
         section = st.radio("Workflow", SECTIONS, index=SECTIONS.index(default), key=section_key)
         st.session_state[last_key] = section
         st.session_state["public_workflow_started"] = True
+
+    for source_mode in ("Generated", "Real Farm"):
+        if section != "Presentation" or source_mode != mode:
+            st.session_state.pop("pv_scene_presentation_" + source_mode, None)
 
     # Retain the Real Farm memory safeguard for reproducible Generated caches.
     if mode == "Generated":
