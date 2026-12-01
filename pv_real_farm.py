@@ -4020,8 +4020,14 @@ def real_farm_apply_production_fault(master_scalar, module, observation, fault_t
         # a hotspot and a diagnostic fault from different production banks.
         production_reference_id = observation.get("production_reference_id")
     production_only = fault_type in {"SingleHotSpot", "SingleDiode", "SingleByPassed"}
+    # Real-data faults first (pv_real_thermal_faults.py): transplanted from real drone IR.
+    _real_fault = globals().get("apply_real_thermal_fault")
+    real_done = bool(_real_fault and _real_fault(
+        faulted_local, cell, fault_type, int(observation.get("severity", 7)), trace))
     try:
-        if fault_type in {"StringOpenCircuit", "StringReversedPolarity"} and not production_only:
+        if real_done:
+            pass
+        elif fault_type in {"StringOpenCircuit", "StringReversedPolarity"} and not production_only:
             faulted_local += real_farm_synthetic_string_delta(
                 base_local, fault_type, int(observation.get("severity", 7)),
                 seed_for(module.get("module_id"), observation.get("observation_id"), fault_type, "synthetic-string"),
@@ -4062,7 +4068,7 @@ def real_farm_apply_production_fault(master_scalar, module, observation, fault_t
                 require_production=production_only,
                 allow_reference_patch=production_only,
             )
-        if fault_type == "SingleHotSpot" and production_reference_id is None:
+        if fault_type == "SingleHotSpot" and production_reference_id is None and not real_done:
             # Resolve the bank choice before displaying the first render.
             # A later pinned-reference call skips the bank-selection RNG draw,
             # so displaying the unpinned probe would change hotspot morphology
@@ -4094,7 +4100,9 @@ def real_farm_apply_production_fault(master_scalar, module, observation, fault_t
         observation.setdefault("production_fault_debug_by_type", {})[fault_type] = failure
         observation["production_fault_debug"] = failure
         raise
-    if not production_only:
+    if real_done:
+        pass
+    elif not production_only:
         trace.update({
             "production_model": REAL_FARM_SYNTHETIC_DIAGNOSTIC_MODELS.get(
                 fault_type, f"real_farm_synthetic_{fault_type}_v1"
@@ -4109,7 +4117,7 @@ def real_farm_apply_production_fault(master_scalar, module, observation, fault_t
     else:
         trace.setdefault("renderer_class", "PRODUCTION_REFERENCE")
     delta_local = faulted_local - base_local
-    if fault_type == "SingleHotSpot" and trace.get("placement_bbox_px"):
+    if fault_type == "SingleHotSpot" and trace.get("placement_bbox_px") and not real_done:
         original_support = np.asarray(trace["canonical_support"], np.float32)
         ys, xs = np.nonzero((original_support > .05) & (delta_local > delta_local.max() * .04))
         if len(xs):
@@ -4133,7 +4141,7 @@ def real_farm_apply_production_fault(master_scalar, module, observation, fault_t
                 "preserved_core_anchor_local": [int(cx), int(cy)],
                 "residual_gain": 1.0,
             }
-    if realism and not production_only:
+    if realism and not production_only and not real_done:
         realism_seed = seed_for(
             module.get("module_id"), observation.get("observation_id"), fault_type,
             int(observation.get("severity", 7)), "real-farm-fault-realism"

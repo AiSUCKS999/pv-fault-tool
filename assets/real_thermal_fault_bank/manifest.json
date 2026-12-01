@@ -1,0 +1,413 @@
+{
+ "units": "degC above healthy module",
+ "classes": {
+  "Hot-Spot": [
+   {
+    "file": "Hot-Spot/00.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 6969.jpg"
+   },
+   {
+    "file": "Hot-Spot/01.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 6829.jpg"
+   },
+   {
+    "file": "Hot-Spot/02.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 6815.jpg"
+   },
+   {
+    "file": "Hot-Spot/03.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 6805.jpg"
+   },
+   {
+    "file": "Hot-Spot/04.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 6803.jpg"
+   },
+   {
+    "file": "Hot-Spot/05.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 6776.jpg"
+   }
+  ],
+  "Hot-Spot-Multi": [
+   {
+    "file": "Hot-Spot-Multi/00.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8024.jpg"
+   },
+   {
+    "file": "Hot-Spot-Multi/01.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8039.jpg"
+   },
+   {
+    "file": "Hot-Spot-Multi/02.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8069.jpg"
+   },
+   {
+    "file": "Hot-Spot-Multi/03.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 7937.jpg"
+   },
+   {
+    "file": "Hot-Spot-Multi/04.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8104.jpg"
+   },
+   {
+    "file": "Hot-Spot-Multi/05.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 7953.jpg"
+   }
+  ],
+  "Diode": [
+   {
+    "file": "Diode/00.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 1201.jpg"
+   },
+   {
+    "file": "Diode/01.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 1618.jpg"
+   },
+   {
+    "file": "Diode/02.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 1571.jpg"
+   },
+   {
+    "file": "Diode/03.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 2195.jpg"
+   },
+   {
+    "file": "Diode/04.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 1806.jpg"
+   },
+   {
+    "file": "Diode/05.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 1494.jpg"
+   }
+  ],
+  "Diode-Multi": [
+   {
+    "file": "Diode-Multi/00.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 942.jpg"
+   },
+   {
+    "file": "Diode-Multi/01.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 998.jpg"
+   },
+   {
+    "file": "Diode-Multi/02.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 977.jpg"
+   },
+   {
+    "file": "Diode-Multi/03.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 984.jpg"
+   },
+   {
+    "file": "Diode-Multi/04.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 827.jpg"
+   },
+   {
+    "file": "Diode-Multi/05.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 971.jpg"
+   }
+  ],
+  "Offline-Module": [
+   {
+    "file": "Offline-Module/00.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 54.jpg"
+   },
+   {
+    "file": "Offline-Module/01.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 589.jpg"
+   },
+   {
+    "file": "Offline-Module/02.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 508.jpg"
+   },
+   {
+    "file": "Offline-Module/03.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 616.jpg"
+   },
+   {
+    "file": "Offline-Module/04.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 65.jpg"
+   },
+   {
+    "file": "Offline-Module/05.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 10.jpg"
+   }
+  ],
+  "Soiling": [
+   {
+    "file": "Soiling/00.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8179.jpg"
+   },
+   {
+    "file": "Soiling/01.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8290.jpg"
+   },
+   {
+    "file": "Soiling/02.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8260.jpg"
+   },
+   {
+    "file": "Soiling/03.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8342.jpg"
+   },
+   {
+    "file": "Soiling/04.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8250.jpg"
+   },
+   {
+    "file": "Soiling/05.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8254.jpg"
+   }
+  ],
+  "Cracking": [
+   {
+    "file": "Cracking/00.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 7382.jpg"
+   },
+   {
+    "file": "Cracking/01.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 7339.jpg"
+   },
+   {
+    "file": "Cracking/02.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 7722.jpg"
+   },
+   {
+    "file": "Cracking/03.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 7175.jpg"
+   },
+   {
+    "file": "Cracking/04.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 7259.jpg"
+   },
+   {
+    "file": "Cracking/05.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 7693.jpg"
+   }
+  ],
+  "Vegetation": [
+   {
+    "file": "Vegetation/00.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8768.jpg"
+   },
+   {
+    "file": "Vegetation/01.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8781.jpg"
+   },
+   {
+    "file": "Vegetation/02.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 9650.jpg"
+   },
+   {
+    "file": "Vegetation/03.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8838.jpg"
+   },
+   {
+    "file": "Vegetation/04.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 9206.jpg"
+   },
+   {
+    "file": "Vegetation/05.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 8425.jpg"
+   }
+  ],
+  "Shadowing": [
+   {
+    "file": "Shadowing/00.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 2624.jpg"
+   },
+   {
+    "file": "Shadowing/01.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 3251.jpg"
+   },
+   {
+    "file": "Shadowing/02.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 2617.jpg"
+   },
+   {
+    "file": "Shadowing/03.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 3146.jpg"
+   },
+   {
+    "file": "Shadowing/04.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 3237.jpg"
+   },
+   {
+    "file": "Shadowing/05.npy",
+    "kind": "module",
+    "source": "InfraredSolarModules 3390.jpg"
+   }
+  ],
+  "aerial_SingleDiode": [
+   {
+    "file": "aerial_SingleDiode/00.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 BorregoRaptor_PVmag_Image4_jpg.rf.f245631e3a4907c56c9395d044473e82.jpg"
+   },
+   {
+    "file": "aerial_SingleDiode/01.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 354_jpg.rf.a4deaacaa9192a5cfed3693c0dc84668.jpg"
+   },
+   {
+    "file": "aerial_SingleDiode/02.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 354_jpg.rf.a4deaacaa9192a5cfed3693c0dc84668.jpg"
+   },
+   {
+    "file": "aerial_SingleDiode/03.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 BorregoRaptor_PVmag_Image4_jpg.rf.f245631e3a4907c56c9395d044473e82.jpg"
+   },
+   {
+    "file": "aerial_SingleDiode/04.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 BorregoRaptor_PVmag_Image4_jpg.rf.f245631e3a4907c56c9395d044473e82.jpg"
+   }
+  ],
+  "aerial_MultiDiode": [
+   {
+    "file": "aerial_MultiDiode/00.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 231541-THERMAL-0800-jpg_jpg.rf.8ff7bb6d5f548d966f924c8d6c3f1b12.jpg"
+   },
+   {
+    "file": "aerial_MultiDiode/01.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 crop_jpg.rf.b6d80851247d5f4e58fe9fba43b9a8d7.jpg"
+   },
+   {
+    "file": "aerial_MultiDiode/02.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 grayscale90_jpg.rf.82b36d9f4afe274ea821b71ed96dff6e.jpg"
+   },
+   {
+    "file": "aerial_MultiDiode/03.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 231541-THERMAL-0800-jpg_jpg.rf.8ff7bb6d5f548d966f924c8d6c3f1b12.jpg"
+   },
+   {
+    "file": "aerial_MultiDiode/04.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 1718_jpg.rf.e8bddae604e672bfeb41e574c6f05d8e.jpg"
+   }
+  ],
+  "aerial_SingleByPassed": [
+   {
+    "file": "aerial_SingleByPassed/00.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 DJI_0767_R_JPG_jpg.rf.0e59c96d901ccfac9177f0e1d5310e3e.jpg"
+   },
+   {
+    "file": "aerial_SingleByPassed/01.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 DJI_0799_R_JPG_jpg.rf.f5eef533af900f7533cb7fb65d953185.jpg"
+   },
+   {
+    "file": "aerial_SingleByPassed/02.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 DJI_0201_R_JPG_jpg.rf.91f996693c1b3a4f6ea10d8217fc8cfb.jpg"
+   },
+   {
+    "file": "aerial_SingleByPassed/03.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 DJI_0060_R_JPG_jpg.rf.53193b2c7fb322d864e1df52b1335e53.jpg"
+   },
+   {
+    "file": "aerial_SingleByPassed/04.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 x_jpg.rf.a39666becb10f6d2e5d4174bfb553170.jpg"
+   }
+  ],
+  "aerial_MultiByPassed": [
+   {
+    "file": "aerial_MultiByPassed/00.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 DJI_0820_R_JPG_jpg.rf.3a2972f796c8e6066a798810d6c352ce.jpg"
+   },
+   {
+    "file": "aerial_MultiByPassed/01.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 DJI_20220410111052_0276_T_JPG_jpg.rf.60068d81a0fde724fc19a8b7a9826a0b.jpg"
+   },
+   {
+    "file": "aerial_MultiByPassed/02.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 a-8-_jpg.rf.ab9656de53ed515689742d23e8141a8e.jpg"
+   },
+   {
+    "file": "aerial_MultiByPassed/03.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 DJI_0060_R_JPG_jpg.rf.53193b2c7fb322d864e1df52b1335e53.jpg"
+   },
+   {
+    "file": "aerial_MultiByPassed/04.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 DJI_0045_R_JPG_jpg.rf.dc9bfc32a93bedb1e13bd3918c6c385d.jpg"
+   }
+  ],
+  "aerial_StringReversedPolarity": [
+   {
+    "file": "aerial_StringReversedPolarity/00.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 Untitled-design16_png_jpg.rf.18130c57a8ce7cc79fd6dddff5e289d5.jpg"
+   },
+   {
+    "file": "aerial_StringReversedPolarity/01.npy",
+    "kind": "aerial",
+    "source": "8-class anomalies v14 Untitled-design16_png_jpg.rf.18130c57a8ce7cc79fd6dddff5e289d5.jpg"
+   }
+  ]
+ }
+}

@@ -47,7 +47,7 @@ def rgb_fault_preview(ns, image, modules, observations):
         ("observation_id", "module_id", "severity", "seed", "local_uv", "patch_extent_uv", "diagnostic_fault_type", "observation_type")} for o in observations],
         "geometry": [{k: m.get(k) for k in ("module_id", "active_polygon_rgb", "refined_mask_contours_rgb", "refined_mask_holes_rgb", "refinement_status")}
                      for m in modules if any(o.get("module_id") == m["module_id"] for o in observations)],
-        "version": "visible-surface-only-source-projection-v4",
+        "version": "visible-surface-only-source-projection-v5-real-photo",
         "engine_revision": (ns["ROOT"] / "pv_render_rgb.py").stat().st_mtime_ns}
     signature = hashlib.sha256(json.dumps(signature_data, sort_keys=True, default=lambda a: a.tolist()).encode()).hexdigest()
     cached = ns["st"].session_state.get("real_farm_rgb_preview_cache")
@@ -92,7 +92,16 @@ def rgb_fault_preview(ns, image, modules, observations):
         y1 = max(oy, min(cy - bh / 2, oy + ch - bh))
         target = {"id": f"{module['module_id']}:{observation['observation_id']}",
                   "x1": int(x1), "y1": int(y1), "x2": int(x1 + bw), "y2": int(y1 + bh)}
-        painted = ns["draw_realistic_fault"](Image.fromarray(original), target, fault, int(observation.get("severity", 7)), "rgb")
+        painted = None
+        real_rgb = ns.get("apply_real_rgb_fault")
+        if real_rgb is not None:
+            # Real-photo surface effect (pv_real_rgb_faults.py); painted fallback otherwise.
+            real = real_rgb(original, (ox, oy, ox + cw, oy + ch), (x1, y1, x1 + bw, y1 + bh),
+                            fault, int(observation.get("severity", 7)), target["id"])
+            if real is not None:
+                painted = Image.fromarray(real)
+        if painted is None:
+            painted = ns["draw_realistic_fault"](Image.fromarray(original), target, fault, int(observation.get("severity", 7)), "rgb")
         delta = np.asarray(painted, dtype=np.float32) - original.astype(np.float32)
         low = np.maximum(0, np.floor(quad.min(0)).astype(int) - 2)
         high = np.minimum(image.size, np.ceil(quad.max(0)).astype(int) + 3)
@@ -113,7 +122,7 @@ def rgb_fault_preview(ns, image, modules, observations):
         report["rendered"].append({"observation_id": observation["observation_id"], "module_id": module["module_id"],
             "fault_type": fault, "severity": int(observation.get("severity", 7)), "changed_pixels": pixels,
             "canonical_changed_pixels": int(np.count_nonzero(np.any(delta != 0, axis=2))),
-            "engine": "draw_realistic_fault(view='rgb')", "geometry_verified": False})
+            "engine": "real_rgb_fault_bank" if ns.get("apply_real_rgb_fault") else "draw_realistic_fault(view='rgb')", "geometry_verified": False})
     result = Image.fromarray(output, "RGB")
     ns["st"].session_state["real_farm_rgb_preview_cache"] = (signature, result, report)
     return result, report

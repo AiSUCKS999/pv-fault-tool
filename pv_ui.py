@@ -2337,7 +2337,17 @@ def finalize_solar_render_thermal_image(location_id, base_temp, array_geometries
     temp = np.array(base_temp, dtype=np.float32, copy=True)
     records = thermal_records_for_distance(fault_records, scene_distance)
     fault_support = np.zeros(temp.shape, np.uint8) if records else None
+    # A visible Far surface condition (soiling / obstruction) is stored as one
+    # record per module cell. Real-data faults cover the module themselves, so
+    # apply each group once instead of stacking dozens of copies.
+    real_faults_on = globals().get("apply_real_thermal_fault") is not None and globals().get("REAL_THERMAL_FAULTS_ENABLED", False)
+    applied_groups = set()
     for record in records:
+        group_id = record.get("far_surface_group_id")
+        if real_faults_on and group_id:
+            if group_id in applied_groups:
+                continue
+            applied_groups.add(group_id)
         cell = rendered_fault_cell_from_record(location_id, record, selected_row_id, selected_cell_id, array_geometries)
         if cell is None:
             continue

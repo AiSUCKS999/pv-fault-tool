@@ -15,6 +15,8 @@ _SECTION_FILES = [
     "pv_render_rgb.py",
     "pv_thermal_realism.py",
     "pv_render_thermal.py",
+    "pv_real_thermal_faults.py",
+    "pv_real_rgb_faults.py",
     "pv_reference_demo.py",
     "pv_real_farm.py",
     "pv_real_farm_camera.py",

@@ -36,39 +36,60 @@ function geometry() {
 function notice(message) {$('notice').textContent=message;$('notice').hidden=!message;}
 function drawBoxes(svg,f) {
   // Geometry comes only from the acquisition's metadata, in native pixels.
+  // Each box gets a small numbered badge on its own corner; full names go in
+  // one legend, so labels never pile up over the arrays or cross each other.
   const scale=Math[state.fit==='fill'?'max':'min'](screen.clientWidth/f.width,screen.clientHeight/f.height)*(state.zoom||1);
-  const font=14/scale, pad=5/scale, height=22/scale, placed=[];
+  const font=13/scale, pad=5/scale, badge=18/scale, row=20/scale;
+  const palette=['#39e6cb','#ffb020','#ff5c8a','#7aa7ff','#b6f36b','#ff7a3d','#c58cff','#4fd1ff','#ffe066','#ff9ad5','#9be7a6','#f0f0f0','#ff6b6b'];
   const measure=document.createElement('canvas').getContext('2d');measure.font=`600 ${font}px system-ui`;
   const clamp=(v,low,high)=>Math.max(low,Math.min(v,high));
   const overlap=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
   const element=(name,attributes)=>{const e=document.createElementNS(svg.namespaceURI,name);Object.entries(attributes).forEach(([k,v])=>e.setAttribute(k,v));return e;};
-  for(const box of [...(f.boxes||[])].sort((a,b)=>a.bbox[1]-b.bbox[1]||a.bbox[0]-b.bbox[0])) {
+  const boxes=[...(f.boxes||[])].sort((a,b)=>a.bbox[1]-b.bbox[1]||a.bbox[0]-b.bbox[0]).map(box=>{
     const [a,b,c,d]=box.bbox;
-    const x1=clamp(a,0,f.width),y1=clamp(b,0,f.height),x2=clamp(c,0,f.width),y2=clamp(d,0,f.height);
-    if(x2<=x1||y2<=y1)continue;
-    const name=box.name||box.class||'Fault';
-    const width=Math.min(f.width,measure.measureText(name).width+2*pad);
-    const candidates=[[x1,y1-height-pad],[x1,y2+pad],[x2-width,y1-height-pad],[x1+pad,y1+pad]];
-    for(let y=0;y+height<=f.height;y+=height+pad)candidates.push([x1,y],[x2-width,y]);
+    return {...box,x1:clamp(a,0,f.width),y1:clamp(b,0,f.height),x2:clamp(c,0,f.width),y2:clamp(d,0,f.height),name:box.name||box.class||'Fault'};
+  }).filter(b=>b.x2>b.x1&&b.y2>b.y1);
+  const classes=[...new Set(boxes.map(b=>b.name))];
+  const colour=name=>palette[classes.indexOf(name)%palette.length];
+  const occupied=boxes.map(b=>[b.x1,b.y1,b.x2,b.y2]), badges=[];
+  boxes.forEach((box,i)=>{
+    const n=String(i+1), w=Math.max(badge,measure.measureText(n).width+2*pad), col=colour(box.name);
+    const {x1,y1,x2,y2}=box;
+    const candidates=[[x1-w/2,y1-badge/2],[x2-w/2,y1-badge/2],[x1-w/2,y2-badge/2],[x2-w/2,y2-badge/2],
+                      [x1,y1-badge-1/scale],[x2-w,y1-badge-1/scale],[x1,y2+1/scale],[x2-w,y2+1/scale]];
     let best=null,bestScore=Infinity;
-    for(const [cx,cy] of candidates) {
-      const x=clamp(cx,0,Math.max(0,f.width-width)),y=clamp(cy,0,Math.max(0,f.height-height));
-      const r=[x,y,x+width,y+height];
-      const score=placed.reduce((n,p)=>n+overlap(r,p),0)*1e6+Math.abs(y-y1)+Math.abs(x-x1);
+    for(const [cx,cy] of candidates){
+      const x=clamp(cx,0,f.width-w),y=clamp(cy,0,f.height-badge),r=[x,y,x+w,y+badge];
+      const score=badges.reduce((s,p)=>s+overlap(r,p),0)*1e6+occupied.reduce((s,p,j)=>s+(j===i?0:overlap(r,p)),0)*10;
       if(score<bestScore){best=r;bestScore=score;}
     }
-    placed.push(best);
-    const [lx,ly,rx,by]=best;
-    const group=element('g',{'data-fault':box.id,'aria-label':name});
-    const title=element('title',{});title.textContent=`${name} · ${box.id}`;
-    const rect=element('rect',{'data-bbox':box.id,x:x1,y:y1,width:x2-x1,height:y2-y1,fill:'none',stroke:'#39e6cb','stroke-width':2,'vector-effect':'non-scaling-stroke'});
-    const line=element('line',{x1:clamp((lx+rx)/2,x1,x2),y1:clamp((ly+by)/2,y1,y2),x2:(lx+rx)/2,y2:(ly+by)/2,stroke:'#39e6cb','stroke-width':1,'vector-effect':'non-scaling-stroke'});
-    const label=element('g',{'data-label':box.id});
-    const background=element('rect',{x:lx,y:ly,width:rx-lx,height:by-ly,rx:3/scale,fill:'#07141f','fill-opacity':.94,stroke:'#39e6cb','stroke-width':1,'vector-effect':'non-scaling-stroke'});
-    const text=element('text',{x:lx+pad,y:ly+height*.70,'font-size':font});text.textContent=name;
-    label.append(background,text);group.append(title,rect,line,label);
+    badges.push(best);
+    const group=element('g',{'data-fault':box.id,'aria-label':`${n}. ${box.name}`,style:'cursor:pointer'});
+    const title=element('title',{});title.textContent=`${n}. ${box.name} · ${box.id}`;
+    const rect=element('rect',{'data-bbox':box.id,x:x1,y:y1,width:x2-x1,height:y2-y1,fill:'none',stroke:col,'stroke-width':2,'vector-effect':'non-scaling-stroke'});
+    const [bx,by,bx2,by2]=best;
+    const chip=element('rect',{x:bx,y:by,width:bx2-bx,height:by2-by,rx:badge/2,fill:col,stroke:'#07141f','stroke-width':1,'vector-effect':'non-scaling-stroke'});
+    const text=element('text',{x:(bx+bx2)/2,y:by+badge*.72,'font-size':font,'font-weight':700,'text-anchor':'middle',style:'fill:#07141f'});text.textContent=n;
+    group.append(title,rect,chip,text);
     group.onclick=()=>normalView(()=>{state.index=payload.faults.findIndex(x=>x.id===box.id);state.distance='CLOSE';});svg.append(group);
-  }
+  });
+  if(!boxes.length)return;
+  // Legend: one line per numbered box, in the image corner with the least overlap.
+  const lines=boxes.map((b,i)=>({n:i+1,name:b.name,col:colour(b.name)}));
+  const lw=Math.max(...lines.map(l=>measure.measureText(`${l.n}  ${l.name}`).width))+badge+3*pad, lh=lines.length*row+2*pad;
+  const margin=8/scale, corners=[[margin,margin],[f.width-lw-margin,margin],[margin,f.height-lh-margin],[f.width-lw-margin,f.height-lh-margin]];
+  let spot=corners[0],least=Infinity;
+  for(const [x,y] of corners){const r=[x,y,x+lw,y+lh];const s=occupied.reduce((t,p)=>t+overlap(r,p),0)+badges.reduce((t,p)=>t+overlap(r,p),0);if(s<least){least=s;spot=[x,y];}}
+  const legend=element('g',{'data-legend':'faults'});
+  legend.append(element('rect',{x:spot[0],y:spot[1],width:lw,height:lh,rx:4/scale,fill:'#07141f','fill-opacity':.88,stroke:'#39e6cb','stroke-width':1,'vector-effect':'non-scaling-stroke'}));
+  lines.forEach((l,i)=>{
+    const y=spot[1]+pad+i*row;
+    legend.append(element('rect',{x:spot[0]+pad,y:y+(row-badge)/2,width:badge,height:badge,rx:badge/2,fill:l.col}));
+    const num=element('text',{x:spot[0]+pad+badge/2,y:y+(row-badge)/2+badge*.72,'font-size':font,'font-weight':700,'text-anchor':'middle',style:'fill:#07141f'});num.textContent=l.n;
+    const label=element('text',{x:spot[0]+2*pad+badge,y:y+row*.68,'font-size':font,style:'fill:#e8f4f8;font-weight:600'});label.textContent=l.name;
+    legend.append(num,label);
+  });
+  svg.append(legend);
 }
 function render() {
   if (state.index >= (payload.faults || []).length) state.index = 0;

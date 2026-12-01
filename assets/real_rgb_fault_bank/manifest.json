@@ -1,0 +1,48 @@
+{
+ "soiling": [
+  {
+   "file": "soiling/Dusty_125.png",
+   "source": "PanelWatch Dusty (125)"
+  },
+  {
+   "file": "soiling/Dusty_124.png",
+   "source": "PanelWatch Dusty (124)"
+  },
+  {
+   "file": "soiling/Dusty_11.png",
+   "source": "PanelWatch Dusty (11)"
+  },
+  {
+   "file": "soiling/Bird-drop_184.png",
+   "source": "PanelWatch Bird-drop (184)"
+  }
+ ],
+ "crack": [
+  {
+   "file": "crack/Physical-Damage_12_240_750.png",
+   "source": "PanelWatch Physical-Damage (12)"
+  },
+  {
+   "file": "crack/Physical-Damage_19_225_205.png",
+   "source": "PanelWatch Physical-Damage (19)"
+  },
+  {
+   "file": "crack/Physical-Damage_23_500_330.png",
+   "source": "PanelWatch Physical-Damage (23)"
+  },
+  {
+   "file": "crack/Physical-Damage_12_500_160.png",
+   "source": "PanelWatch Physical-Damage (12)"
+  }
+ ],
+ "debris": [
+  {
+   "file": "debris/Bird-drop_110.png",
+   "source": "PanelWatch Bird-drop (110)"
+  },
+  {
+   "file": "debris/Bird-drop_102.png",
+   "source": "PanelWatch Bird-drop (102)"
+  }
+ ]
+}

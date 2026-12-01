@@ -1327,6 +1327,10 @@ def apply_thermal_fault(
     if cell is None:
         return temp
     fault_type = canonical_fault_type(fault_type)
+    # Real-data faults first: transplanted from real drone IR images.
+    _real_fault = globals().get("apply_real_thermal_fault")
+    if _real_fault is not None and _real_fault(temp, cell, fault_type, scale, production_trace):
+        return temp
     if apply_production_hotspot_residual(temp, cell, fault_type, scale, production_reference_id, production_trace):
         return temp
     if fault_type in HOTSPOT_FAULTS and require_production:
