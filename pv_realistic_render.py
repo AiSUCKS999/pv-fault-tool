@@ -336,25 +336,49 @@ def _rr_frame_lines(photo_white, table, modules, S0, m_px):
             prof = sub.sum(0) / np.maximum(comp.sum(0), 1) if axis == 0 else sub.sum(1) / np.maximum(comp.sum(1), 1)
             prof = cv2.GaussianBlur(prof.astype(np.float32).reshape(1, -1), (0, 0), 0.8).ravel()
             L = len(prof)
-            edges = np.sort(edges)
-            clusters, cur = [], [edges[0]]
-            for e in edges[1:]:
-                if e - cur[-1] < pitch * 0.25:
-                    cur.append(e)
-                else:
-                    clusters.append(np.median(cur)); cur = [e]
-            clusters.append(np.median(cur))
-            win = max(2, int(round(pitch * 0.2)))
-            for cpos in clusters:
-                ci = int(round(cpos))
-                if ci < 2 or ci > L - 3:
-                    continue                    # table border: the ground edge does it
-                lo, hi = max(0, ci - win), min(L, ci + win + 1)
-                k = lo + int(np.argmax(prof[lo:hi]))
-                ref = np.median(prof[max(0, ci - int(pitch)):min(L, ci + int(pitch) + 1)])
-                if prof[k] - ref < 0.07:
-                    continue                    # the photo shows no frame here: draw nothing
-                pos = k
+            # every clear frame line the photo shows across this table, at least
+            # ~0.6 module apart (module size from the outlines)
+            base = cv2.blur(prof.reshape(1, -1), (max(3, int(pitch * 1.5)) | 1, 1)).ravel()
+            prom = prof - base
+            # the photo's own module spacing (autocorrelation), when it is
+            # clearer than the outlines' median size
+            pz = np.clip(prom, 0, None) - np.clip(prom, 0, None).mean()
+            ac = np.correlate(pz, pz, "full")[L - 1:]
+            lo_l, hi_l = max(3, int(pitch * 0.25)), min(L - 1, int(pitch * 1.6))
+            spacing = pitch
+            if hi_l > lo_l + 2 and ac[0] > 0:
+                lag = lo_l + int(np.argmax(ac[lo_l:hi_l]))
+                if ac[lag] > 0.25 * ac[0]:
+                    spacing = lag
+            mind = max(2, int(round(spacing * 0.6)))
+            if _rr_os.environ.get('RR_DEBUG'): print('axis',axis,'L',L,'pitch',round(pitch,1),'spacing',spacing,'maxprom',round(float(prom.max()),3), 'ac', round(float(ac[int(spacing)]/max(ac[0],1e-9)),2) if hi_l>lo_l+2 else None)
+            order = np.argsort(-prom)
+            taken = np.zeros(L, bool)
+            picks = []
+            for k in order:
+                if prom[k] < max(0.025, 0.28 * float(prom.max())):
+                    break
+                if k < 2 or k > L - 3 or taken[max(0, k - mind):k + mind + 1].any():
+                    continue
+                taken[k] = True
+                picks.append(k)
+            expected = L / max(spacing, 1) - 1
+            if expected >= 3 and len(picks) < 0.7 * expected:
+                # Faint photo lines on a regular row: fit an evenly spaced comb
+                # (spacing near the module size, best phase) to the profile.
+                best = None
+                for sp in np.linspace(pitch * 0.8, pitch * 1.25, 19):
+                    for ph in np.arange(0, sp, 0.5):
+                        pos_ = np.arange(ph, L, sp).astype(int)
+                        pos_ = pos_[(pos_ >= 2) & (pos_ <= L - 3)]
+                        if len(pos_) < 2:
+                            continue
+                        sc = float(prom[pos_].mean())
+                        if best is None or sc > best[0]:
+                            best = (sc, pos_)
+                if best is not None and best[0] > 0.01:
+                    picks = list(best[1])
+            for pos in picks:
                 if axis == 0:
                     lines[y:y + h, x + max(0, pos - width // 2): x + pos + width // 2 + 1] = 1
                 else:
@@ -392,6 +416,12 @@ def _rr_temperature(ctx, bounds, scale, observations):
     kg = max(3, int(round(m_px * 0.3)) | 1)
     gaps = cv2.morphologyEx(lum_p, cv2.MORPH_BLACKHAT, cv2.getStructuringElement(cv2.MORPH_RECT, (kg, kg)))
     gaps = np.clip((gaps - 0.10) / 0.10, 0, 1) * np.clip((0.30 - lum_p) / 0.12, 0, 1) * table
+    nb, glab, gst, _ = cv2.connectedComponentsWithStats((gaps > 0.5).astype(np.uint8), 8)
+    keep = np.zeros(nb, bool)
+    for i in range(1, nb):
+        gw, gh = gst[i, 2], gst[i, 3]
+        keep[i] = max(gw, gh) >= m_px * 0.8 and max(gw, gh) >= 4 * max(1, min(gw, gh))
+    gaps = gaps * keep[glab]
     gaps = cv2.GaussianBlur(gaps.astype(np.float32), (0, 0), 0.6)
 
     # module surfaces
