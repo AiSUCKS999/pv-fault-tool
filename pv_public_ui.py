@@ -158,7 +158,7 @@ def collection(ns,mode):
 def render_public_app(ns):
     st=ns['st']
     with st.sidebar:
-        mode=st.radio('PV farm',['Generated PV Farm','Real PV Farm'],index=1 if st.query_params.get('base_source')=='real_farm' else 0,key='public_mode')
+        mode=st.radio('PV farm',['Real PV Farm','Generated PV Farm'],index=1 if st.query_params.get('base_source')=='generated' else 0,key='public_mode')
         mode='Generated' if mode=='Generated PV Farm' else 'Real Farm'
         section_key='public_section_'+mode
         default=st.session_state.get(section_key,'Scene Setup')

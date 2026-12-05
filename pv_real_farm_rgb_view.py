@@ -47,7 +47,7 @@ def rgb_fault_preview(ns, image, modules, observations):
         ("observation_id", "module_id", "severity", "seed", "local_uv", "patch_extent_uv", "diagnostic_fault_type", "observation_type")} for o in observations],
         "geometry": [{k: m.get(k) for k in ("module_id", "active_polygon_rgb", "refined_mask_contours_rgb", "refined_mask_holes_rgb", "refinement_status")}
                      for m in modules if any(o.get("module_id") == m["module_id"] for o in observations)],
-        "version": "visible-surface-only-source-projection-v5-real-photo",
+        "version": "visible-surface-only-source-projection-v6-realistic",
         "engine_revision": (ns["ROOT"] / "pv_render_rgb.py").stat().st_mtime_ns}
     signature = hashlib.sha256(json.dumps(signature_data, sort_keys=True, default=lambda a: a.tolist()).encode()).hexdigest()
     cached = ns["st"].session_state.get("real_farm_rgb_preview_cache")
@@ -84,6 +84,11 @@ def rgb_fault_preview(ns, image, modules, observations):
         # The thermal adapter's obstruction occupies .32 x .38 of the same
         # target plane. Heat-only symptoms must never invent RGB scorching.
         bw, bh = (cw * .32, ch * .38) if fault == "SurfaceObstruction" else (cw * .8, ch * .8)
+        if ns.get("RR_ENABLED"):
+            # Realistic renderer: the box only marks the fault centre (local_uv),
+            # so RGB debris/cracks sit exactly where the thermal renderer heats.
+            bw, bh = cw * .02, ch * .02
+            ns["RR_CANVAS_PX_PER_NATIVE"] = cw / max(1e-3, (np.linalg.norm(quad[1] - quad[0]) + np.linalg.norm(quad[2] - quad[3])) / 2)
         if observation.get("patch_extent_uv"):
             ew, eh = observation["patch_extent_uv"]
             bw, bh = cw * float(ew), ch * float(eh)
