@@ -30,7 +30,7 @@ for _section in _SECTION_FILES:
     _path = _TOOL_DIR / _section
     exec(compile(_path.read_text(encoding="utf-8-sig"), str(_path), "exec"), globals())
 
-PUBLIC_UI_REVISION = "simple-public-20261101-v1"
+PUBLIC_UI_REVISION = "simple-public-20261206-v2"
 
 
 def load_public_interface():
@@ -41,6 +41,10 @@ def load_public_interface():
     refreshed = getattr(presentation, "PUBLIC_UI_REVISION", None) != PUBLIC_UI_REVISION
     if refreshed:
         importlib.reload(presentation)
+        import sys
+        for name in ("pv_real_farm_rgb_view", "pv_scene_frames", "pv_scene_ui"):
+            if name in sys.modules:
+                importlib.reload(sys.modules[name])
     interface = importlib.import_module("pv_public_ui")
     if (refreshed or getattr(interface, "PUBLIC_UI_REVISION", None) != PUBLIC_UI_REVISION
             or getattr(interface, "show_presentation", None) is not presentation.show_presentation):
