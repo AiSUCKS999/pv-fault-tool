@@ -49,7 +49,7 @@ def source_setup(ns,mode):
             # The existing engine rejects unavailable layouts; never substitute one.
         else:
             entries=ns['real_farm_catalog_entries']();ids=[e['id'] for e in entries]
-            default=config.get('source') or ('image_05' if 'image_05' in ids else ids[0])
+            default=config.get('source') if config.get('source') in ids else ids[0]
             choice=st.selectbox('PV photograph',ids,index=ids.index(default),format_func=lambda i:next(e['label'] for e in entries if e['id']==i),key='public_farm_Real')
             req=request(ns,mode);req['source']=choice
         submitted=st.form_submit_button('LOAD FARM',type='primary')
@@ -197,4 +197,4 @@ def render_public_app(ns):
         if ns.get('is_allocation_failure',lambda error:False)(exc):st.error('This photograph exceeds available memory. Choose a smaller source.')
         else:raise
 
-PUBLIC_UI_REVISION = "simple-public-20261206-v2"
+PUBLIC_UI_REVISION = "simple-public-20261206-v3"

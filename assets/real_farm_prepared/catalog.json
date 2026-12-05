@@ -53,12 +53,14 @@
       "pinned": true,
       "training_user_verified": false,
       "thermal_kind": "saved synthetic relative thermal; not measured temperature",
-      "name": "Dry field – long vertical rows with shadows"
+      "name": "Dry field – long vertical rows with shadows",
+      "hidden": true,
+      "hidden_reason": "vertical/diagonal layout removed from the public set"
     },
     {
       "id": "image_03",
       "number": 3,
-      "label": "03 · Dense rows beside green field",
+      "label": "02 · Dense rows beside green field",
       "rgb": "catalog/image_03/source.png",
       "rgb_file_sha256": "aeffcb030459b323d8b6803a622701a746c791e6d291cd5f4f6083ff0b44a661",
       "rgb_pixel_sha256": "eb6bc1c7bb2a989f54fa770e5284ed684d787073e6775c24238819515eb9f0fb",
@@ -107,7 +109,9 @@
       "pinned": true,
       "training_user_verified": false,
       "thermal_kind": "saved synthetic relative thermal; not measured temperature",
-      "name": "Dry grass and crop strips – vertical rows"
+      "name": "Dry grass and crop strips – vertical rows",
+      "hidden": true,
+      "hidden_reason": "vertical/diagonal layout removed from the public set"
     },
     {
       "id": "image_05",
@@ -134,7 +138,9 @@
       "pinned": true,
       "training_user_verified": false,
       "thermal_kind": "saved synthetic relative thermal; not measured temperature",
-      "name": "Agrivoltaic garden – close top-down"
+      "name": "Agrivoltaic garden – close top-down",
+      "hidden": true,
+      "hidden_reason": "vertical/diagonal layout removed from the public set"
     },
     {
       "id": "image_06",
@@ -161,7 +167,9 @@
       "pinned": true,
       "training_user_verified": false,
       "thermal_kind": "saved synthetic relative thermal; not measured temperature",
-      "name": "Diagonal rows over grass and dirt path"
+      "name": "Diagonal rows over grass and dirt path",
+      "hidden": true,
+      "hidden_reason": "vertical/diagonal layout removed from the public set"
     },
     {
       "id": "image_07",
@@ -188,7 +196,9 @@
       "pinned": true,
       "training_user_verified": false,
       "thermal_kind": "saved synthetic relative thermal; not measured temperature",
-      "name": "Diagonal strings on green slope (low resolution)"
+      "name": "Diagonal strings on green slope (low resolution)",
+      "hidden": true,
+      "hidden_reason": "vertical/diagonal layout removed from the public set"
     },
     {
       "id": "image_08",
@@ -215,12 +225,14 @@
       "pinned": true,
       "training_user_verified": false,
       "thermal_kind": "saved synthetic relative thermal; not measured temperature",
-      "name": "Diagonal rows on grass hillside"
+      "name": "Diagonal rows on grass hillside",
+      "hidden": true,
+      "hidden_reason": "vertical/diagonal layout removed from the public set"
     },
     {
       "id": "image_09",
       "number": 9,
-      "label": "09 · Four rows in tree-lined meadow",
+      "label": "03 · Four rows in tree-lined meadow",
       "rgb": "catalog/image_09/source.jpg",
       "rgb_file_sha256": "7305aded58451312172f05fded8f8cb6fbe36fb4242a01c45f0b1c1511ad80ea",
       "rgb_pixel_sha256": "227f1047e8fcdcd387f3aa4d2de8e9dc05e43c733bca68581bfd53df06c38c05",
@@ -247,7 +259,7 @@
     {
       "id": "image_10",
       "number": 10,
-      "label": "10 · Small tables on gravel and grass",
+      "label": "04 · Small tables on gravel and grass",
       "rgb": "catalog/image_10/source.jpeg",
       "rgb_file_sha256": "75bbbab8348ddb91fd56c0e1c604d20bb36379c56a419bada2db0275ce0246b8",
       "rgb_pixel_sha256": "1b70d9837679cd878abc35720110773f0200ba3c3065ab074dc32144f94400ef",
@@ -274,7 +286,7 @@
     {
       "id": "image_11",
       "number": 11,
-      "label": "11 · Large rows on lawn (high resolution)",
+      "label": "05 · Large rows on lawn (high resolution)",
       "rgb": "catalog/image_11/source.jpg",
       "rgb_file_sha256": "a71806386428cfac98b71be99075bb7ebb62793dabe741f7513e6bb2d4f7aaa4",
       "rgb_pixel_sha256": "e724c45c59fc060a581772f881eca2da2f6c679c8c0188a32332dce362b0e67b",
@@ -323,12 +335,14 @@
       "pinned": true,
       "training_user_verified": false,
       "thermal_kind": "saved synthetic relative thermal; not measured temperature",
-      "name": "Vertical rows with cross walkway (high resolution)"
+      "name": "Vertical rows with cross walkway (high resolution)",
+      "hidden": true,
+      "hidden_reason": "vertical/diagonal layout removed from the public set"
     },
     {
       "id": "image_13",
       "number": 13,
-      "label": "13 · Horizontal rows on green grass – close",
+      "label": "06 · Horizontal rows on green grass – close",
       "rgb": "catalog/image_13/source.jpg",
       "rgb_file_sha256": "71ae1e692a78268c5fe68575171dad325a6e43ed1b8bc5b931078b75792836ab",
       "rgb_pixel_sha256": "def05aae75354f5cf8d6880d4efd745cb82ded87270ce6c9e5995b2e1456b1b4",
@@ -350,12 +364,14 @@
       "pinned": true,
       "training_user_verified": false,
       "thermal_kind": "saved synthetic relative thermal; not measured temperature",
-      "name": "Horizontal rows on green grass – close"
+      "name": "Horizontal rows on green grass – close",
+      "hidden": true,
+      "hidden_reason": "removed from the public set"
     },
     {
       "id": "image_14",
       "number": 14,
-      "label": "14 · Horizontal rows on dry grass (high resolution)",
+      "label": "06 · Horizontal rows on dry grass (high resolution)",
       "rgb": "catalog/image_14/source.jpg",
       "rgb_file_sha256": "b257653b9549d0bcfca276ad56ac9ff46a0a5a22951d06375f3559d3ab0b65a2",
       "rgb_pixel_sha256": "3e0b5725b59caefd25978fa8657dbad09fab52b6fd6e90eaa909a04cd69f90ee",

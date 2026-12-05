@@ -22,7 +22,7 @@
 import os as _rr_os
 
 RR_ENABLED = _rr_os.environ.get("PV_REALISTIC_RENDER", "1") != "0"
-RR_REVISION = "realistic-thermal-v2-visible"
+RR_REVISION = "realistic-thermal-v3-photo-frames"
 RR_SENSOR = (640, 512)
 RR_WORKING_MAX = 2000          # far-view temperature plane, longest side (px)
 RR_CLOSE_MAX = 1400            # close-view temperature plane, longest side (px)
@@ -112,14 +112,20 @@ def _rr_ground(rgb, pv, m_px, full_size, bounds):
     local = cv2.GaussianBlur(ground_only, (0, 0), sig)
     shadow = np.clip((0.55 - lum / np.maximum(local, 0.03)) / 0.35, 0, 1)
     shadow = np.maximum(shadow, np.clip((0.10 - lum) / 0.07, 0, 1))
-    t_bare = 40.0 + 10.0 * np.clip(1.0 - lum, 0, 1)            # bright sand ~41, dark soil ~49
-    t_veg = 28.0 + 5.0 * np.clip(0.8 - lum, 0, 1)              # transpiring grass/crops
-    t = veg * t_veg + (1 - veg) * t_bare - 11.0 * shadow
+    t_bare = 33.0 + 6.0 * np.clip(1.0 - lum, 0, 1)             # dry grass/sand ~34-36, dark soil ~39
+    # transpiring grass/crops: lush dark green coolest, pale/dry green warmer,
+    # so the thermal texture follows the real vegetation in the photo
+    vigour = np.clip(exg / 0.35, 0, 1)
+    t_veg = 26.0 + 12.0 * np.clip(lum, 0, 0.8) + 3.0 * (1 - vigour)
+    # shaded ground is cooler, but heat lag softens and limits it
+    shadow = cv2.GaussianBlur(shadow.astype(np.float32), (0, 0), max(0.7, m_px * 0.04))
+    t = veg * t_veg + (1 - veg) * t_bare - 9.0 * shadow
     # heat diffusion + soil moisture patches
-    t = cv2.GaussianBlur(t, (0, 0), max(0.6, m_px * 0.05))
+    t = cv2.GaussianBlur(t, (0, 0), max(0.6, m_px * 0.03))
     oh, ow = t.shape
-    t += 1.3 * _rr_sample_grid(_rr_noise_grid("moisture", (24, 24)), full_size, bounds, (ow, oh))
-    t += 0.45 * _rr_sample_grid(_rr_noise_grid("patch", (96, 96)), full_size, bounds, (ow, oh))
+    # only a very gentle large-scale soil-moisture drift; all fine texture
+    # comes from the photo itself (no random blobs)
+    t += 0.35 * _rr_sample_grid(_rr_noise_grid("moisture", (6, 6)), full_size, bounds, (ow, oh))
     return t.astype(np.float32)
 
 
@@ -136,10 +142,11 @@ def _rr_template(cols, rows, ppc, seed):
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     short = min(W, H)
     d_edge = np.minimum(np.minimum(xx, W - 1 - xx), np.minimum(yy, H - 1 - yy)) / short
-    t = -2.4 * np.exp(-d_edge / 0.05)                       # frame conducts heat away
-    cu, cv_ = (xx % ppc) / ppc, (yy % ppc) / ppc
-    line = np.minimum(np.minimum(cu, 1 - cu), np.minimum(cv_, 1 - cv_))
-    t += -0.55 * np.exp(-line / 0.035)                       # inter-cell spacing (backsheet)
+    # Frames and inter-module gaps are NOT drawn from the geometry outlines
+    # (they never line up perfectly with the photo); they are taken from the
+    # photo's own white frame lines in _rr_temperature. Only a soft edge
+    # roll-off stays here.
+    t = -0.6 * np.exp(-d_edge / 0.08)
     rng = _rr_rng("cells", seed)
     t += cv2.resize(rng.normal(0, 0.16, (rows, cols)).astype(np.float32), (W, H), interpolation=cv2.INTER_NEAREST)
     # junction box on the back, near one short end, shows through the cells
@@ -295,6 +302,68 @@ def _rr_context(layers):
     return ctx
 
 
+def _rr_frame_lines(photo_white, table, modules, S0, m_px):
+    oh, ow = table.shape
+    lines = np.zeros((oh, ow), np.float32)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(table.astype(np.uint8), 8)
+    quads = []
+    for m in modules:
+        q = np.float32(m["active_polygon_rgb"])
+        if q.shape == (4, 2):
+            quads.append(cv2.perspectiveTransform(q.reshape(1, 4, 2), S0)[0])
+    if not quads:
+        return lines
+    quads = np.array(quads)
+    centers = quads.mean(1)
+    width = max(1, int(round(m_px * 0.05)))
+    for c in range(1, n):
+        x, y, w, h, area = stats[c]
+        if area < max(20, (m_px * 0.5) ** 2):
+            continue
+        comp = lab[y:y + h, x:x + w] == c
+        inside = (centers[:, 0] >= x) & (centers[:, 0] < x + w) & (centers[:, 1] >= y) & (centers[:, 1] < y + h)
+        inside &= comp[np.clip(centers[:, 1].astype(int) - y, 0, h - 1), np.clip(centers[:, 0].astype(int) - x, 0, w - 1)]
+        qs = quads[inside]
+        if not len(qs):
+            continue
+        sub = photo_white[y:y + h, x:x + w] * comp
+        for axis in (0, 1):                      # 0: vertical lines (x positions), 1: horizontal lines
+            coord = qs[:, :, axis]
+            edges = np.concatenate([coord.min(1), coord.max(1)]) - (x if axis == 0 else y)
+            pitch = float(np.median(coord.max(1) - coord.min(1)))
+            if pitch < 3:
+                continue
+            prof = sub.sum(0) / np.maximum(comp.sum(0), 1) if axis == 0 else sub.sum(1) / np.maximum(comp.sum(1), 1)
+            prof = cv2.GaussianBlur(prof.astype(np.float32).reshape(1, -1), (0, 0), 0.8).ravel()
+            L = len(prof)
+            edges = np.sort(edges)
+            clusters, cur = [], [edges[0]]
+            for e in edges[1:]:
+                if e - cur[-1] < pitch * 0.25:
+                    cur.append(e)
+                else:
+                    clusters.append(np.median(cur)); cur = [e]
+            clusters.append(np.median(cur))
+            win = max(2, int(round(pitch * 0.2)))
+            for cpos in clusters:
+                ci = int(round(cpos))
+                if ci < 2 or ci > L - 3:
+                    continue                    # table border: the ground edge does it
+                lo, hi = max(0, ci - win), min(L, ci + win + 1)
+                k = lo + int(np.argmax(prof[lo:hi]))
+                ref = np.median(prof[max(0, ci - int(pitch)):min(L, ci + int(pitch) + 1)])
+                if prof[k] - ref < 0.07:
+                    continue                    # the photo shows no frame here: draw nothing
+                pos = k
+                if axis == 0:
+                    lines[y:y + h, x + max(0, pos - width // 2): x + pos + width // 2 + 1] = 1
+                else:
+                    lines[y + max(0, pos - width // 2): y + pos + width // 2 + 1, x:x + w] = 1
+    lines *= table
+    return cv2.GaussianBlur(lines, (0, 0), 0.5)
+
+
+
 def _rr_temperature(ctx, bounds, scale, observations):
     """Apparent temperature (degC) of native `bounds` sampled at `scale`."""
     image, mask = ctx["image"], ctx["mask"]
@@ -306,11 +375,24 @@ def _rr_temperature(ctx, bounds, scale, observations):
     m_px = ctx["m_native"] * scale
     t = _rr_ground(rgb, pv, m_px, (W, H), bounds)
 
-    # cool gaps under the tables, between modules
-    k = max(3, int(round(m_px * 0.22)) | 1)
-    closed = cv2.morphologyEx(pv.astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))) > 0
-    gap = closed & ~pv
-    t = np.where(gap, 0.35 * t + 0.65 * 31.0, t)
+    # PV table area = module mask with the small gaps between modules closed
+    k = max(3, int(round(m_px * 0.35)) | 1)
+    table = cv2.morphologyEx(pv.astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))) > 0
+    # Module frames: straight lines across each PV table. Where a frame runs
+    # comes from the module outlines (which modules exist); its exact pixel
+    # position is snapped to the white frame line visible in the photo, so the
+    # thermal grid lines up with the RGB and never breaks or crosses.
+    f = rgb.astype(np.float32) / 255.0
+    mn, mx = f.min(2), f.max(2)
+    photo_white = np.clip((mn - 0.45) / 0.2, 0, 1) * np.clip((0.25 - (mx - mn)) / 0.12, 0, 1)
+    S0 = np.array([[scale, 0, -x1 * scale], [0, scale, -y1 * scale], [0, 0, 1]], np.float64)
+    white = _rr_frame_lines(photo_white, table, ctx["modules"], S0, m_px)
+    # narrow dark gaps between tables inside a row (ground seen through them)
+    lum_p = (0.299 * f[..., 0] + 0.587 * f[..., 1] + 0.114 * f[..., 2]).astype(np.float32)
+    kg = max(3, int(round(m_px * 0.3)) | 1)
+    gaps = cv2.morphologyEx(lum_p, cv2.MORPH_BLACKHAT, cv2.getStructuringElement(cv2.MORPH_RECT, (kg, kg)))
+    gaps = np.clip((gaps - 0.10) / 0.10, 0, 1) * np.clip((0.30 - lum_p) / 0.12, 0, 1) * table
+    gaps = cv2.GaussianBlur(gaps.astype(np.float32), (0, 0), 0.6)
 
     # module surfaces
     pv_t = np.full((oh, ow), RR_PV_BASE_C, np.float32)
@@ -356,19 +438,15 @@ def _rr_temperature(ctx, bounds, scale, observations):
         support = cv2.warpPerspective(np.ones((th, tw), np.float32), T_roi, size, flags=cv2.INTER_LINEAR)
         frame[ry1:ry2, rx1:rx2] += warped * support
         weight[ry1:ry2, rx1:rx2] += support
-        outer = np.float32(m.get("outer_polygon_rgb", q))
-        if outer.shape == (4, 2):
-            ring = np.zeros((oh, ow), np.uint8)
-            o_pts = cv2.perspectiveTransform(outer.reshape(1, 4, 2), S)[0]
-            cv2.fillConvexPoly(ring, np.rint(o_pts).astype(np.int32), 1)
-            cv2.fillConvexPoly(ring, np.rint(cv2.perspectiveTransform(q.reshape(1, 4, 2), S)[0]).astype(np.int32), 0)
-            t = np.where(ring > 0, RR_FRAME_C + 0.15 * (t - RR_FRAME_C), t)
     covered = weight > 1e-3
     module_rel = np.where(covered, frame / np.maximum(weight, 1e-3), 0.0)
     pv_field = pv_t + module_rel
-    soft = cv2.GaussianBlur(pv.astype(np.float32), (0, 0), max(0.4, m_px * 0.012))
-    soft = np.where(pv, np.maximum(soft, 0.85), soft * 0.6)
+    soft = cv2.GaussianBlur(table.astype(np.float32), (0, 0), max(0.4, m_px * 0.012))
+    soft = np.where(table, np.maximum(soft, 0.85), soft * 0.6)
     t = soft * pv_field + (1 - soft) * t
+    # aluminium frames reflect the cold sky -> cool lines, following the photo
+    t = t * (1 - white * 0.75) + (RR_FRAME_C - 2.0) * (white * 0.75)
+    t = t * (1 - gaps) + 31.0 * gaps                            # shaded ground under the gap
     return t.astype(np.float32), footprints
 
 
@@ -391,7 +469,7 @@ def _rr_camera(temp, healthy, out_size, distance, seed):
     # locked survey span, set on the healthy scene (faults may clip to white)
     # healthy modules sit in the orange; any fault a few K warmer goes
     # yellow-white, so faults stand out on the LED wall
-    low = float(np.percentile(base, 0.8)) - 0.5
+    low = float(np.percentile(base, 0.8)) - 3.0                 # ground stays purple, not crushed black
     high = RR_PV_BASE_C + RR_SPAN_ABOVE_PV
     high = max(high, low + 14.0)
     norm = np.clip((sens - low) / (high - low), 0, 1)

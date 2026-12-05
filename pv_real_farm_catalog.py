@@ -3,7 +3,7 @@
 
 def real_farm_catalog_entries():
     path=ROOT/"assets/real_farm_prepared/catalog.json"
-    return json.loads(path.read_text(encoding="utf-8")).get("images",[]) if path.is_file() else []
+    return [e for e in json.loads(path.read_text(encoding="utf-8")).get("images",[]) if not e.get("hidden")] if path.is_file() else []
 
 
 def real_farm_catalog_asset(relative,expected_sha=None):

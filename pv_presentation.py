@@ -69,4 +69,4 @@ def show_presentation(ns, payload, key="scene"):
         from pv_scene_log import SceneJournal
         SceneJournal(ns["st"].session_state).record_presentation(key,value)
 
-PUBLIC_UI_REVISION = "simple-public-20261206-v2"
+PUBLIC_UI_REVISION = "simple-public-20261206-v3"
